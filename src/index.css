@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/* HWYL palette: warm browns, dark maroon, deep sepia, cream */
+@theme {
+  --color-espresso: #2a1612;
+  --color-roast: #3b1f1a;
+  --color-maroon: #5a1f22;
+  --color-maroon-light: #7a2e31;
+  --color-sepia: #7a5230;
+  --color-caramel: #b07a45;
+  --color-amber: #d9a15b;
+  --color-latte: #e8d5b5;
+  --color-cream: #f6ecdc;
+  --color-foam: #fbf6ee;
+  --color-sage: #7d8a5e;
+  --color-leaf: #4f6b3a;
+  --color-alert: #c0462f;
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 8px 24px -12px rgba(42, 22, 18, 0.35);
+  --shadow-pop: 0 18px 40px -16px rgba(42, 22, 18, 0.55);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-foam text-espresso font-sans antialiased;
+}
+
+/* Reusable bits (Tailwind v4 custom utilities) */
+@utility card {
+  @apply rounded-2xl bg-white/85 border border-latte shadow-[var(--shadow-card)];
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition
+    disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber;
+}
+@utility btn-primary {
+  @apply btn bg-maroon text-cream hover:bg-maroon-light;
+}
+@utility btn-ghost {
+  @apply btn bg-transparent text-roast hover:bg-latte/60;
+}
+@utility input {
+  @apply w-full rounded-xl border border-latte bg-white px-3 py-2 text-sm text-espresso placeholder:text-sepia/50
+    focus:outline-none focus:ring-2 focus:ring-amber/60 disabled:bg-cream/60 disabled:text-sepia;
+}
+@utility label {
+  @apply block text-xs font-bold uppercase tracking-wide text-sepia mb-1;
+}

@@ -1,0 +1,87 @@
+# Architecture
+
+## The big picture
+
+```
+ Your browser (React app on Vercel)
+   │  signs in with Supabase Auth
+   │  reads/writes data using the public "anon" key
+   │  → every request is checked by Row Level Security in the database
+   ▼
+ Supabase
+   ├─ PostgreSQL database ........ all records, views, rollover & finance functions
+   ├─ Auth ....................... email + password login
+   ├─ Storage (private bucket) ... expense receipt photos/PDFs
+   ├─ Edge Functions (Phase 5) ... Loyverse sync — the ONLY place the Loyverse token is used
+   └─ pg_cron (Phase 4/5) ........ midnight task rollover, scheduled Loyverse sync
+   ▲
+   │  HTTPS with your secret token (server side only)
+ Loyverse REST API
+```
+
+The browser never holds a secret. The anon key is public by design; Row Level Security (RLS) decides what each signed-in person may see or change.
+
+## Security model
+
+- **Business data** (sales, expenses, inventory, operations) belongs to a *business*. A person can access it only if they're in `business_members` for that business. Owners/managers can write; staff can read. Ready for multiple branches later.
+- **Personal data** (tasks, goals, habits, reminders, notes) belongs to a *user*. Only that user can see it — not even other members of the business.
+- **Sales data is read-only from the website.** Only the server-side Loyverse sync (service role) can write sales, products and sync logs. Nobody can type in fake sales figures.
+- **Loyverse token** lives in `loyverse_credentials`: RLS on, no policies, all privileges revoked from website users. Only Edge Functions can read it.
+- **Cross-ownership guards:** composite foreign keys (e.g. an occurrence must belong to a task *of the same user*; an expense category must belong to *the same business*) so records can't be attached to someone else's data.
+- `hwyl_security_check()` lists every table and whether RLS is on.
+
+## Database map (by module)
+
+| Module | Tables / views |
+|---|---|
+| Foundation | `profiles`, `businesses`, `business_members`, `business_settings` |
+| Loyverse | `loyverse_connections`, `loyverse_credentials` (secret), `loyverse_sync_logs`, `loyverse_raw_records` (audit), `stores`, `payment_types`, `loyverse_inventory_levels`, `loyverse_shifts` |
+| Sales | `sales_receipts` (sales and refunds), `sales_line_items`, `sales_payments`, view `sales_refunds`, `product_categories`, `products`, `sales_targets` |
+| Expenses | `expense_categories`, `suppliers`, `expenses`, storage bucket `receipts` |
+| Inventory | `inventory_items`, `inventory_movements`, `product_recipes`, `recipe_ingredients`, view `inventory_item_status` |
+| Operations | `employees`, `employee_schedules`, `attendance_records`, `checklist_templates`, `checklist_template_items`, `operational_tasks`, `operational_incidents`, `maintenance_records`, `daily_operating_status`, `daily_notes` |
+| Personal | `personal_tasks`, `task_occurrences`, `task_history`, `personal_goals`, `goal_milestones`, `goal_progress_entries`, view `personal_goal_progress`, `reminders`, `habits`, `habit_logs`, `notification_logs` |
+
+All money is `numeric(12,2)` (unit costs `numeric(12,4)`), never floating point. Every table has `created_at`/`updated_at` where it makes sense.
+
+## Key design decisions
+
+### Duplicate-free task carryover
+- `personal_tasks` is the task; `task_occurrences` is one row per scheduled day, **unique on (task, original_due_date)**.
+- Carrying over moves *the same row* forward (`active_date` changes; `original_due_date` never does; `carryover_count` goes up). It never copies, so duplicates are impossible at the database level.
+- `task_history` is an append-only log (created, carried over, completed, cancelled, missed). The rollover never deletes anything.
+- **Missed recurring tasks:** by default a missed *recurring* task (e.g. daily "Exercise") is marked **missed** instead of carried, because tomorrow's occurrence already exists — otherwise you'd see "Exercise" twice. One-off tasks carry over by default. Both behaviours are switchable per person and per task (`profiles.*_missed_behavior`, `personal_tasks.carryover_behavior`).
+- The rollover runs in the database on a schedule (pg_cron at 00:01 Manila), not in the browser. A manual "Run rollover now" button calls the same function. It is safe to run any number of times.
+
+### Profit without double-counting
+- **COGS** comes from the cost Loyverse records on each sold line (`sales_line_items.cost_total`), frozen at time of sale so old reports don't change when prices change.
+- Expense categories have a `pl_class`:
+  - `operating` (rent, salaries, utilities…) → operating expenses
+  - `cogs_purchase` (beans, milk, ingredients, packaging) → **cash out**, but *not* added to operating expenses in the profit view, because their cost is already counted in COGS when the drink is sold
+  - `capital` (equipment) → cash out, not a monthly expense
+- Two views will be offered: **accrual** (performance: net sales − COGS − operating expenses, by transaction date) and **cash** (actual money in and out, by payment date; unpaid bills excluded and listed separately).
+- If a line has no cost in Loyverse, COGS is reported as *incomplete* — never assumed to be zero.
+- Tips are stored separately and are not café revenue. Taxes are stored separately.
+
+### Inventory is never typed in
+Stock on hand is the sum of dated movements (opening count, purchases, adjustments, waste, spoilage). Movements are append-only; mistakes are fixed with a new adjustment. **Theoretical** consumption (sales × recipes) is calculated on the fly and never stored as stock. Automatic deduction only happens if you switch on `auto_deduct_inventory`.
+
+### Loyverse sync (Phase 5)
+- Every record keyed by its Loyverse ID with unique constraints → repeating a sync updates rather than duplicates (idempotent).
+- Raw API payloads kept in `loyverse_raw_records` (only when they change) for audit.
+- Sync logs record every run, counts and errors; `last_successful_sync_at` is shown in Settings.
+- If no token is configured, the app shows **Not Connected** — never sample data.
+
+## Frontend structure
+
+```
+src/
+  main.tsx, App.tsx          routes; every page is behind login
+  auth/                      Supabase session handling
+  business/                  loads your business (creates it on first login)
+  layout/                    app shell, top bar (live DB figures), navigation
+  pages/                     café, settings, module pages
+  components/                loading / error / empty states
+  lib/                       Supabase client, ₱ + Manila formatting, character list
+supabase/migrations/         SQL files, run in order
+```
