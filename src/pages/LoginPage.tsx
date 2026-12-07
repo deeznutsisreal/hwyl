@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { motion } from 'framer-motion'
 import { Coffee, LogIn, UserPlus } from 'lucide-react'
-import { supabase } from '../lib/supabase'
+import { anonKeyHint, supabase, supabaseHost, supabaseLooksRight } from '../lib/supabase'
 import { errorMessage } from '../lib/format'
 import { Spinner } from '../components/States'
 
@@ -109,6 +109,12 @@ export default function LoginPage() {
             {mode === 'signin' ? 'First time here? Create the owner account' : 'Already have an account? Sign in'}
           </button>
         </form>
+
+        {/* Connection details: helps spot a wrong Supabase address. Nothing secret is shown. */}
+        <div className={`mt-4 rounded-xl px-3 py-2 text-center text-[11px] ${supabaseLooksRight ? 'text-latte/60' : 'bg-alert/80 text-white'}`}>
+          Connecting to: <b>{supabaseHost}</b> · key: {anonKeyHint}
+          {!supabaseLooksRight && <div className="mt-1">This should end in “.supabase.co”. Fix VITE_SUPABASE_URL in Vercel, then redeploy.</div>}
+        </div>
       </motion.div>
     </div>
   )
