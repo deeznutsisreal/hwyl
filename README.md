@@ -6,19 +6,76 @@ A Sims-inspired café world for **HWYL Community Cafe**: click a character to op
 
 ---
 
-## Where we are: Phase 4 of 7 — The Personal Assistant
+## Where we are: Phase 5 of 7 — Loyverse & Sales
 
 | Phase | What gets built | Status |
 |---|---|---|
 | 1 | Project, login, full database + security, app shell, top bar, settings | ✅ done |
 | 2 | The playable 2.5D café scene with the six animated characters | ✅ done |
 | 3 | Accountant: expenses, receipts, CSV import/export | ✅ done |
-| **4** | Personal Assistant: tasks with midnight carryover, goals, habits, reminders | **← you are here** |
-| 5 | Loyverse connection + Sales Manager dashboard | needs your Loyverse token |
+| 4 | Personal Assistant: tasks with midnight carryover, goals, habits, reminders | ✅ done |
+| **5** | Loyverse connection + Sales Manager dashboard | **← you are here** |
 | 6 | General Manager (profit & cash flow), Inventory, Operations | next: Inventory + Operations first |
 | 7 | Reports and exports, polish | |
 
 See `docs/ARCHITECTURE.md` for how everything fits together.
+
+---
+
+# Phase 5 update — Loyverse & Bea's Sales dashboard (about 20 minutes)
+
+This phase has one new kind of step: putting a small **server program** (an "Edge Function") into Supabase. It's the only place your Loyverse token is ever used. You do it all in the Supabase website.
+
+## 1. Run the sales SQL
+
+Supabase → **SQL Editor** → New query → paste all of `supabase/migrations/0012_sales_engine.sql` → **Run** → "Success".
+
+## 2. Put the server program into Supabase
+
+1. In Supabase, click **Edge Functions** in the left menu.
+2. Click **Deploy a new function** and choose **Via Editor**.
+3. Name it exactly: `loyverse-sync`
+4. Delete the sample code in the editor. Open `supabase/functions/loyverse-sync/index.ts` from the zip (or GitHub), copy **all** of it, and paste it in.
+5. Click **Deploy function** and wait for "Deployed".
+6. Open the function's **Details** (or **Settings**) and turn **OFF "Enforce JWT verification"** (sometimes called "Verify JWT"). Click **Save**.
+   *Why: the function checks who you are itself. The 15-minute timer and Loyverse's instant updates don't send a user login, so the built-in check would block them.*
+
+You don't need to add any secrets. The function automatically gets your project's address and database access from Supabase.
+
+## 3. Switch on automatic syncing
+
+SQL Editor → New query → paste all of `supabase/migrations/0013_loyverse_schedule.sql` → **Run**. At the end you should see **hwyl-loyverse-sync** in the list of jobs.
+*(If it says `pg_net` isn't available: **Database → Extensions** → search **pg_net** → **Enable**, then run it again.)*
+
+## 4. Upload the website update
+
+Unzip `hwyl-phase-5.zip` → GitHub **hwyl** repo → **Add file → Upload files** → drag in everything inside `hwyl` → **Commit changes**. Wait for Vercel to show **Ready**.
+
+## 5. Connect Loyverse
+
+1. In Loyverse **Back Office** → **Settings → Access tokens** → **+ Add access token** → name it `HWYL` → **Save** → copy it.
+2. In HWYL → **Settings → Loyverse connection**, paste the token. Choose **Import sales from** (the first day you want history for), then click **Connect & import**.
+3. Leave the page open while it imports. A long history arrives in chunks of a few thousand receipts and the message counts up. If you close the page, the 15-minute job keeps going where it stopped.
+
+**Don't paste the token anywhere else**, including chats or emails. It gives full access to your Loyverse account. If it ever leaks, delete it in Loyverse and connect again with a new one.
+
+## 6. Check it
+
+- **Settings → System check:** "Sales engine (file 0012)" and "Loyverse" are green.
+- **Click Bea** in the café (or **Sales** in the menu):
+  - **Totals:** net and gross sales, transactions, average transaction, discounts, refunds, plus taxes and tips shown separately. Each compares with an earlier period.
+  - **Periods:** today, this week or month, last month, this year, or custom dates. Compare with the same days last month or year, or any dates you pick.
+  - **Charts:** a net sales trend by day, week, month or year, plus by category, by payment method (Cash/GCash/Maya…) and busiest hours.
+  - **Product performance:** best and least sellers, with cost and margin where Loyverse has item costs. Downloads as CSV.
+  - **Transaction history:** every receipt, with the items on it. Downloads as CSV.
+  - **Target vs actual:** click **Set targets** to enter monthly net-sales goals. Bea shows whether you're ahead or behind pace.
+- The **top bar** now shows **Today's sales** from Loyverse.
+- **Compare with Loyverse:** pick yesterday in HWYL and in the Loyverse Back Office sales summary. Net sales should match. If prices include VAT, check the tax line too. Tell me if anything differs.
+
+### Good to know
+- **Item costs:** cost of goods and margins only work if your items have a **cost** in Loyverse. Without them HWYL says "Not enough data" instead of guessing.
+- **Nothing is ever duplicated.** Each receipt is saved under Loyverse's own receipt number, so syncing again only updates it. A raw copy of every receipt is kept for audit.
+- **Disconnect** removes the token from the server. Imported sales stay.
 
 ---
 
@@ -40,7 +97,7 @@ At the end, file 2 shows a small table listing **hwyl-reminders** and **hwyl-tas
 
 ## 2. Upload the code
 
-Unzip `hwyl-phase-4.zip` → GitHub **hwyl** repo → **Add file → Upload files** → drag in everything inside `hwyl` → **Commit changes**. Wait for Vercel to show **Ready**.
+Unzip the project zip → GitHub **hwyl** repo → **Add file → Upload files** → drag in everything inside `hwyl` → **Commit changes**. Wait for Vercel to show **Ready**.
 
 ## 3. Try it
 
@@ -170,6 +227,8 @@ The database is created by running the SQL files, **in order**, one at a time.
    | 9 | `0009_branding.sql` | logo storage (Phase 2) |
    | 10 | `0010_personal_assistant.sql` | task carryover engine & reminders (Phase 4) |
    | 11 | `0011_schedules.sql` | midnight & 5-minute server jobs (Phase 4) |
+   | 12 | `0012_sales_engine.sql` | sales import & report functions (Phase 5) |
+   | 13 | `0013_loyverse_schedule.sql` | 15-minute Loyverse sync (Phase 5, after deploying the function) |
 
    Supabase may show a warning like *"This query has destructive operations"* or *"…contains statements that may affect RLS"*. That's expected — click **Run this query**.
 
@@ -235,7 +294,9 @@ You can still sign in. If you add staff accounts later, you'll invite them from 
 |---|---|---|
 | "Almost there: connect Supabase" | Vercel doesn't have the two environment variables. | Vercel → Project → Settings → Environment Variables. Add both exactly as named, then **Deployments → ⋯ → Redeploy**. |
 | "The database isn't set up yet" after signing in | One of the SQL files wasn't run (usually 0007). |
-| "permission denied for table …" | File 0008 wasn't run. | Run `0008_grants.sql`. | Run any missing files in order. Running a file twice gives an "already exists" error — that's harmless, it means it was already done. |
+| "permission denied for table …" | File 0008 wasn't run. | Run `0008_grants.sql`. |
+| "The loyverse-sync server function isn't reachable" | The Edge Function isn't deployed, has a different name, or still has JWT enforcement on. | Phase 5 step 2: name `loyverse-sync`, **Enforce JWT verification OFF**. |
+| "Loyverse rejected the access token" | Token deleted, expired or mistyped. | Make a new token in Loyverse and connect again. | Run any missing files in order. Running a file twice gives an "already exists" error — that's harmless, it means it was already done. |
 | `relation "public.businesses" does not exist` when running a SQL file | Files were run out of order. | Run them in order, starting from the first one that failed. |
 | Confirmation email link opens `localhost` | Site URL not set. | Do step C6, then sign up again or use "Resend" in Supabase → Authentication → Users. |
 | "Wrong email or password" | Typo, or email not confirmed yet. | Check your inbox (and spam) for the confirmation email. |

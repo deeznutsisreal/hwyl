@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, PlugZap, Save } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Save } from 'lucide-react'
 import { useBusiness, type OperatingDay } from '../business/BusinessProvider'
 import { supabase } from '../lib/supabase'
 import { errorMessage } from '../lib/format'
@@ -8,7 +8,8 @@ import CharacterEditor from '../settings/CharacterEditor'
 import LogoUploader from '../settings/LogoUploader'
 import SystemCheck from '../settings/SystemCheck'
 import PersonalSettings from '../settings/PersonalSettings'
-import { ErrorState, LoadingState, Spinner } from '../components/States'
+import LoyverseSettings from '../settings/LoyverseSettings'
+import { Spinner } from '../components/States'
 
 const DAYS: { key: string; label: string }[] = [
   { key: 'mon', label: 'Monday' }, { key: 'tue', label: 'Tuesday' }, { key: 'wed', label: 'Wednesday' },
@@ -142,53 +143,6 @@ function OperatingHours() {
   )
 }
 
-interface ConnectionRow {
-  status: string
-  last_successful_sync_at: string | null
-}
-
-function LoyverseStatus() {
-  const { business } = useBusiness()
-  const [row, setRow] = useState<ConnectionRow | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  async function load() {
-    setLoading(true); setError(null)
-    const { data, error } = await supabase.from('loyverse_connections')
-      .select('status, last_successful_sync_at').eq('business_id', business.id).maybeSingle()
-    if (error) setError(errorMessage(error)); else setRow(data)
-    setLoading(false)
-  }
-  useEffect(() => { load() }, [business.id])
-
-  return (
-    <Section title="Loyverse connection" description="Sales data comes only from your real Loyverse account. Nothing is invented.">
-      {loading && <LoadingState />}
-      {error && <ErrorState message={error} onRetry={load} />}
-      {!loading && !error && (
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-3">
-            <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${row?.status === 'connected' ? 'bg-sage/20 text-leaf' : 'bg-latte text-sepia'}`}>
-              <PlugZap className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="font-bold">{row?.status === 'connected' ? 'Connected' : 'Not Connected'}</div>
-              <div className="text-xs text-sepia">
-                Last successful sync: {row?.last_successful_sync_at ? new Date(row.last_successful_sync_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) : 'never'}
-              </div>
-            </div>
-          </div>
-          <p className="text-sm text-espresso/75 md:ml-auto md:max-w-sm">
-            Connect, test and sync controls arrive in Phase 5. You'll need a Loyverse <b>personal access token</b>
-            (Loyverse Back Office → Settings → Access tokens).
-          </p>
-        </div>
-      )}
-    </Section>
-  )
-}
-
 export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-8">
@@ -198,7 +152,7 @@ export default function SettingsPage() {
       <OperatingHours />
       <CharacterEditor />
       <PersonalSettings />
-      <LoyverseStatus />
+      <LoyverseSettings />
       <SystemCheck />
     </div>
   )

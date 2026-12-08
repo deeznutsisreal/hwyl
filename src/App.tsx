@@ -14,11 +14,11 @@ import { LoadingState } from './components/States'
 // Loaded only when opened, so the café itself loads fast
 const AccountantPage = lazy(() => import('./accountant/AccountantPage'))
 const AssistantPage = lazy(() => import('./assistant/AssistantPage'))
+const SalesPage = lazy(() => import('./sales/SalesPage'))
 
 // What each module will contain. These pages show NO figures until built.
 const PLANS = {
   overview: { phase: 6, plan: ['Net sales, COGS, gross and operating profit', 'Accrual view vs cash-flow view, clearly separated', 'Daily / weekly / monthly / annual summaries and trends', '"Not enough data" wherever a figure can\'t be calculated'] },
-  sales: { phase: 5, plan: ['Secure Loyverse connection and sync (no fabricated data)', 'Gross / net sales, discounts, refunds, transactions', 'Best and least sellers, categories, payment methods', 'Compare any two periods, export to CSV'] },
   inventory: { phase: 6, plan: ['Stock items, purchases, adjustments, waste and spoilage', 'Low-stock alerts and inventory value', 'Recipe mapping and theoretical consumption (never auto-deducted unless you switch it on)', 'CSV import and export'] },
   operations: { phase: 6, plan: ['Employee directory, schedules and attendance', 'Opening, closing and cleaning checklists you can edit', 'Incidents, maintenance and daily manager notes'] },
   reports: { phase: 7, plan: ['Sales, expense, profit & loss, cash flow, inventory reports', 'Task completion and goal progress reports', 'Custom date ranges and CSV downloads'] },
@@ -50,7 +50,7 @@ export default function App() {
       <Route element={<Protected />}>
         <Route index element={<CafePage />} />
         <Route path="overview" element={<ModulePage route="/overview" {...PLANS.overview} />} />
-        <Route path="sales" element={<ModulePage route="/sales" {...PLANS.sales} />} />
+        <Route path="sales" element={<Suspense fallback={<LoadingState label="Opening the till…" />}><SalesPage /></Suspense>} />
         <Route path="expenses" element={<Suspense fallback={<LoadingState label="Opening Lito’s office…" />}><AccountantPage /></Suspense>} />
         <Route path="inventory" element={<ModulePage route="/inventory" {...PLANS.inventory} />} />
         <Route path="operations" element={<ModulePage route="/operations" {...PLANS.operations} />} />

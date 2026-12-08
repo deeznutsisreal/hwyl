@@ -86,6 +86,9 @@ src/
   accountant/                Lito's expense module: list, form, report, recurring,
                              import, suppliers, categories
   assistant/                 Mika: today, tasks, archive, overdue, goals, habits, reminders
+  sales/                     Bea: KPIs, comparisons, trend, products, transactions, targets
+supabase/functions/
+  loyverse-sync/index.ts     the server-side Loyverse sync (Edge Function)
   pages/                     café, settings, module pages
   components/                loading / error / empty states
   lib/                       Supabase client, ₱ + Manila formatting, character list
@@ -123,3 +126,31 @@ supabase/migrations/         SQL files, run in order
 - **No duplicates, guaranteed by the database:** unique `(task_id, original_due_date)` per occurrence, plus a rule that a task has at most one open occurrence per day. The test script that simulates many days (including days the job didn't run) never produced a duplicate.
 - **Security.** Everything personal is visible only to its owner (Row Level Security). The admin rollover functions can't be called from the website. The per-user wrappers act only on the signed-in person.
 - **Notifications** are rows in `notification_logs` with a `dedupe_key`, so an alert is never raised twice. Browser pop-ups use the standard Notification API and only work while a tab is open. HWYL does not send push notifications.
+
+## Loyverse & Sales (Phase 5)
+
+```
+ Website ──(signed-in user)──▶ Edge Function loyverse-sync ──▶ Loyverse API (Bearer token)
+ pg_cron every 15 min ──(pg_net + secret header)──┘      │
+ Loyverse webhook (secret in URL) ───────────────────────┘      ▼
+                                       ingest_loyverse_receipts()  (one transaction per page)
+                                       ingest_loyverse_catalog()   (stores, payment types, categories, items, stock, shifts)
+```
+
+- **Token security:** the token lives in `loyverse_credentials`, which has no browser access at all. Only the Edge Function reads it, using the server's database connection. No action ever returns it.
+- **Idempotent:** receipts are upserted on `(business_id, receipt_number)`. Line items and payments are replaced as a set inside the same transaction, and a raw copy is stored whenever a receipt's content changes (`loyverse_raw_records`, md5-deduplicated).
+- **Incremental and resumable:**
+  - The first sync pages through `created_at_min = history start`, 250 receipts per page. It stops before Supabase's time limit and saves Loyverse's cursor, so the next run (manual or the 15-minute job) continues where it stopped.
+  - After that, each sync asks for receipts updated since the last run (minus a 10-minute overlap), which catches refunds and cancellations of any age.
+  - It also re-checks the last 48 hours by sale time, which catches POS devices that uploaded late after being offline.
+- **Concurrency:** `sync_started_at` acts as a 3-minute lock, so two syncs never run at once. Loyverse rate limits (429) and server errors are retried with back-off.
+- **Errors:** an invalid token puts the connection in "error". Every run is logged in `loyverse_sync_logs`, and owners get a notification at most once a day.
+- **Reports** are SQL functions (`sales_summary`, `sales_timeseries`, `sales_by_product`, `sales_by_category`, `sales_by_payment`, `sales_by_hour`) that read through Row Level Security:
+  - Net sales = gross − discounts − refunds.
+  - Taxes and tips are reported separately.
+  - Cancelled receipts are excluded.
+  - Days are counted in Manila time.
+  - Cost of goods uses Loyverse's `cost_total` captured on each line, so later price changes never alter history. Lines with no cost are counted and flagged.
+- **Tested here:**
+  - The SQL ran against a real PostgreSQL database with Loyverse-format receipts. Totals were checked by hand.
+  - The Edge Function ran against the real database and a simulated Loyverse API: a 600-receipt import resumed in chunks, then repeat syncs, a refund, a late upload, a rate limit, a revoked token, the scheduled call, a webhook and disconnect.
