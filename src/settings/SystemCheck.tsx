@@ -15,7 +15,7 @@ export default function SystemCheck() {
     setChecks(null)
     const out: Check[] = [{ label: 'Signed in and business loaded', state: 'ok', detail: business.name }]
     try {
-      const [cats, tpls, conn, logo, mika, sales, fin] = await Promise.all([
+      const [cats, tpls, conn, logo, mika, sales, fin, perf] = await Promise.all([
         supabase.from('expense_categories').select('id', { count: 'exact', head: true }).eq('business_id', business.id),
         supabase.from('checklist_templates').select('id', { count: 'exact', head: true }).eq('business_id', business.id),
         supabase.from('loyverse_connections').select('status').eq('business_id', business.id).maybeSingle(),
@@ -23,6 +23,7 @@ export default function SystemCheck() {
         supabase.rpc('process_my_reminders'),
         supabase.rpc('sales_summary', { p_business: business.id, p_from: '2000-01-01', p_to: '2000-01-01' }),
         supabase.rpc('financial_summary', { p_business: business.id, p_from: '2000-01-01', p_to: '2000-01-01' }),
+        supabase.rpc('product_performance', { p_business: business.id, p_from: '2000-01-01', p_to: '2000-01-01' }),
       ])
       if (cats.error) throw cats.error
       if (tpls.error) throw tpls.error
@@ -33,6 +34,7 @@ export default function SystemCheck() {
       out.push({ label: 'Mika’s engine (file 0010)', state: mika.error ? 'fail' : 'ok', detail: mika.error ? 'Not set up: run 0010_personal_assistant.sql' : 'Ready' })
       out.push({ label: 'Sales engine (file 0012)', state: sales.error ? 'fail' : 'ok', detail: sales.error ? 'Not set up: run 0012_sales_engine.sql' : 'Ready' })
       out.push({ label: 'Profit, inventory & operations engine (file 0014)', state: fin.error ? 'fail' : 'ok', detail: fin.error ? 'Not set up: run 0014_finance_inventory_operations.sql' : 'Ready' })
+      out.push({ label: 'Reports & notification settings (file 0015)', state: perf.error ? 'fail' : 'ok', detail: perf.error ? 'Not set up: run 0015_reports_notifications.sql' : 'Ready' })
       out.push({ label: 'Loyverse', state: conn.data?.status === 'connected' ? 'ok' : 'pending', detail: conn.data?.status === 'connected' ? 'Connected' : conn.data?.status === 'error' ? 'Needs attention (see above)' : 'Not connected' })
     } catch (err) {
       out.push({ label: 'Database queries', state: 'fail', detail: errorMessage(err) })

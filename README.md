@@ -6,7 +6,7 @@ A Sims-inspired café world for **HWYL Community Cafe**: click a character to op
 
 ---
 
-## Where we are: Phase 6 of 7: Profit, Inventory & Operations
+## Where we are: all 7 phases built
 
 | Phase | What gets built | Status |
 |---|---|---|
@@ -15,10 +15,45 @@ A Sims-inspired café world for **HWYL Community Cafe**: click a character to op
 | 3 | Accountant: expenses, receipts, CSV import/export | ✅ done |
 | 4 | Personal Assistant: tasks with midnight carryover, goals, habits, reminders | ✅ done |
 | 5 | Loyverse connection + Sales Manager dashboard | ✅ done |
-| **6** | Sales calendar, General Manager (profit & cash flow), Inventory, Operations | **← you are here** |
-| 7 | Reports and exports, polish | |
+| 6 | Sales calendar, General Manager (profit & cash flow), Inventory, Operations | ✅ done |
+| **7** | Reports and exports, notification settings, polish | **✅ done: latest update** |
 
 See `docs/ARCHITECTURE.md` for how everything fits together.
+
+---
+
+# Phase 7 update: Reports, notification settings and polish (about 5 minutes)
+
+## 1. Run the Phase 7 SQL
+
+1. Supabase → **SQL Editor** → **New query**.
+2. Open `supabase/migrations/0015_reports_notifications.sql`, copy **all** of it, paste, click **Run**.
+3. You should see **"Success. No rows returned"**. If a warning appears, click **Run this query**.
+
+It only adds rules and functions; none of your data changes. It's safe to run twice.
+
+## 2. Upload the code
+
+As before: upload the contents of the unzipped `hwyl` folder to GitHub over the old files, then **Commit changes**. Vercel updates itself in about a minute.
+
+## 3. Check it
+
+1. **Settings → System check**: *Reports & notification settings (file 0015)* says **Ready**.
+2. Open **Reports** in the menu. There are 11 reports:
+   - **Sales:** daily, weekly, monthly, annual and product performance
+   - **Money:** profit & loss, cash flow and expenses
+   - **Stock:** the inventory report
+   - **Personal:** task completion and goal progress
+3. Open any report and change the dates. **Download CSV** saves files that Excel or Google Sheets can open. **Print / PDF** opens your browser's print window: choose *Save as PDF* to get a file. Only the report prints, not the menus.
+4. **Settings → Notifications**: switch off an alert type you don't want. New alerts of that type stop; old ones stay until you dismiss them.
+5. In the café, **Ramon's** bubble now shows this month's profit or loss so far.
+
+### Good to know
+
+- **Unpaid bills:** every Monday at 9:07 AM, owners and managers get one alert if any bill has been unpaid for more than a week.
+- **CSV files keep plain numbers** (no ₱ sign or commas) so spreadsheets can add them up. A blank profit shows as "Not enough data", never as 0.
+- **Reports use the same calculations as the dashboards**, so Ramon, Bea and the reports always agree.
+- **Personal reports** (tasks, goals) only ever include your own records.
 
 ---
 
@@ -266,6 +301,7 @@ The database is created by running the SQL files, **in order**, one at a time.
    | 12 | `0012_sales_engine.sql` | sales import & report functions (Phase 5) |
    | 13 | `0013_loyverse_schedule.sql` | 15-minute Loyverse sync (Phase 5, after deploying the function) |
    | 14 | `0014_finance_inventory_operations.sql` | profit engine, stock purchases & counts, recipes usage, daily operations board (Phase 6) |
+   | 15 | `0015_reports_notifications.sql` | notification switches, weekly unpaid-bill alert, product report (Phase 7) |
 
    Supabase may show a warning like *"This query has destructive operations"* or *"…contains statements that may affect RLS"*. That's expected — click **Run this query**.
 

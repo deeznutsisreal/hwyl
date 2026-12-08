@@ -89,6 +89,7 @@ src/
   sales/                     Bea: calendar + list views, KPIs, comparisons, trend, products, transactions, targets
   finance/                   Ramon: profit engine hooks, GM page, profit card, shared chart styling
   inventory/                 Tess: stock, purchases/counts/waste, history, usage vs recipes, recipes, settings
+  reports/                   the 11 reports: one definition each (definitions.ts), one page to view, CSV and print
   operations/                Jun: today board, schedule, attendance, staff, checklists, incidents, maintenance, daily log
   pages/                     café, settings, module pages
   components/                states, modals, DateRangeCalendar, PeriodPicker, CharacterHeader
@@ -203,3 +204,22 @@ The range it sets is the single source for every report on Bea's page, and so is
 - The Today board calls it for today and for future days only, so past days are never filled in after the fact.
 - `operations_daily_summary` feeds the board.
 - The café status a manager sets for the day overrides the opening hours in the top bar.
+
+## Reports & notifications (Phase 7)
+
+- **One definition per report** (`src/reports/definitions.ts`): each one sets its default period and loads its numbers. Every report returns the same shape: summary figures, tables and notes. The Reports page draws any report, downloads each table as CSV, and prints it.
+- **No second set of sums.** Reports call the same SQL functions as the dashboards:
+  - `sales_*` for sales
+  - `financial_summary` / `financial_timeseries` for profit and cash
+  - `inventory_item_status` for stock
+  - the RLS-protected personal tables for tasks and goals
+- **Product performance** (`product_performance`, file 0015) counts sold lines without a Loyverse cost, using the same rule as the profit engine. Those products show "Not enough data" instead of a 100% margin.
+- **CSV:**
+  - Numbers are raw (no ₱ sign, no thousands separators).
+  - Dates are ISO (YYYY-MM-DD).
+  - Months are written "Jan 2026".
+  - The file starts with a UTF-8 BOM so Excel shows ₱ and ñ correctly.
+  - Missing profit is written as "Not enough data".
+- **Printing:** a print stylesheet hides the app shell, and each report adds a header (business, period, time generated in Manila time, currency). The browser's *Save as PDF* makes the PDF, so no PDF library is needed.
+- **Notification preferences** are enforced in the database. A `BEFORE INSERT` trigger on `notification_logs` drops alerts whose type is switched off in `business_settings.notification_preferences`. This covers every producer: the low-stock trigger, the Loyverse Edge Function, reminders and the unpaid-bill job.
+- **Unpaid bills:** `notify_unpaid_expenses()` runs from pg_cron every Monday at 09:07 Manila (`hwyl-unpaid-bills`). It sends one alert per owner or manager per ISO week, deduplicated with `dedupe_key`.

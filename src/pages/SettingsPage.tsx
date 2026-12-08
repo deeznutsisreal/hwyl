@@ -9,6 +9,7 @@ import LogoUploader from '../settings/LogoUploader'
 import SystemCheck from '../settings/SystemCheck'
 import PersonalSettings from '../settings/PersonalSettings'
 import LoyverseSettings from '../settings/LoyverseSettings'
+import { InventoryUnits, NotificationPreferences, SettingsElsewhere } from '../settings/MoreSettings'
 import { Spinner } from '../components/States'
 
 const DAYS: { key: string; label: string }[] = [
@@ -151,8 +152,11 @@ export default function SettingsPage() {
       <BusinessProfile />
       <OperatingHours />
       <CharacterEditor />
-      <PersonalSettings />
       <LoyverseSettings />
+      <NotificationPreferences />
+      <PersonalSettings />
+      <InventoryUnits />
+      <SettingsElsewhere />
       <SystemCheck />
     </div>
   )

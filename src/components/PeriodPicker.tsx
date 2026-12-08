@@ -4,10 +4,10 @@ import { PRESETS, compareRange, fmtRange, presetRange, type Compare, type Preset
 
 export interface PeriodState { preset: Preset; custom: Range; compare: Compare; customCmp: Range }
 
-export function usePeriod(initial: Preset = 'this_month', initialCompare: Compare = 'previous') {
+export function usePeriod(initial: Preset = 'this_month', initialCompare: Compare = 'previous', initialCustom?: Range) {
   const [state, setState] = useState<PeriodState>(() => ({
     preset: initial,
-    custom: presetRange(initial, { from: '', to: '' }),
+    custom: initialCustom ?? presetRange(initial, { from: '', to: '' }),
     compare: initialCompare,
     customCmp: presetRange('last_month', { from: '', to: '' }),
   }))
@@ -19,7 +19,7 @@ export function usePeriod(initial: Preset = 'this_month', initialCompare: Compar
 const QUICK: Preset[] = ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'last_30', 'this_year']
 
 /** One row of period controls. Everything on the page follows the range chosen here. */
-export default function PeriodPicker({ state, setState, range, cmp }: ReturnType<typeof usePeriod>) {
+export default function PeriodPicker({ state, setState, range, cmp, showCompare = true }: ReturnType<typeof usePeriod> & { showCompare?: boolean }) {
   const set = (p: Partial<PeriodState>) => setState((s) => ({ ...s, ...p }))
   const valid = (r: Range) => r.from && r.to && r.from <= r.to
   return (
@@ -45,7 +45,7 @@ export default function PeriodPicker({ state, setState, range, cmp }: ReturnType
               <input id="pp-to" type="date" className="input" value={state.custom.to} min={state.custom.from || undefined} onChange={(e) => e.target.value && set({ custom: { ...state.custom, to: e.target.value } })} /></div>
           </>
         )}
-        <div>
+        {showCompare && <div>
           <label className="label" htmlFor="pp-cmp">Compare with</label>
           <select id="pp-cmp" className="input" value={state.compare} onChange={(e) => set({ compare: e.target.value as Compare })}>
             <option value="previous">Previous period</option>
@@ -53,8 +53,8 @@ export default function PeriodPicker({ state, setState, range, cmp }: ReturnType
             <option value="custom">Other dates…</option>
             <option value="none">No comparison</option>
           </select>
-        </div>
-        {state.compare === 'custom' && (
+        </div>}
+        {showCompare && state.compare === 'custom' && (
           <>
             <div><label className="label" htmlFor="pp-cfrom">Compare from</label>
               <input id="pp-cfrom" type="date" className="input" value={state.customCmp.from} onChange={(e) => e.target.value && set({ customCmp: { ...state.customCmp, from: e.target.value } })} /></div>
@@ -64,7 +64,7 @@ export default function PeriodPicker({ state, setState, range, cmp }: ReturnType
         )}
         <div className="ml-auto text-right text-sm">
           <div className="font-bold text-espresso" data-testid="period-label">{valid(range) ? fmtRange(range) : 'Choose valid dates'}</div>
-          {cmp && valid(cmp) && <div className="text-xs text-sepia">vs {fmtRange(cmp)}</div>}
+          {showCompare && cmp && valid(cmp) && <div className="text-xs text-sepia">vs {fmtRange(cmp)}</div>}
         </div>
       </div>
     </div>

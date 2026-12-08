@@ -88,3 +88,14 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .hwyl-leg-a, .hwyl-leg-b, .hwyl-walkbob { animation: none; }
 }
+
+/* Printing / "Save as PDF" (Reports): only the report itself, on white paper */
+@media print {
+  @page { margin: 12mm; }
+  html, body, #root { height: auto !important; overflow: visible !important; background: #fff !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .card { box-shadow: none !important; border-color: #d9c9b0 !important; }
+  table { break-inside: auto; }
+  tr, figure { break-inside: avoid; }
+  thead { display: table-header-group; }
+}

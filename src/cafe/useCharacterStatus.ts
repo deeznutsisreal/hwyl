@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { manilaToday } from '../lib/format'
+import { formatPeso, manilaToday } from '../lib/format'
 import { useBusiness } from '../business/BusinessProvider'
 import type { CharacterKey } from '../lib/characters'
 import { useDataChanged } from '../lib/events'
@@ -27,7 +27,7 @@ export function useCharacterStatus() {
   const load = useCallback(async () => {
     const today = manilaToday()
     const bid = business.id
-    const [conn, lastSync, unpaid, expenseCount, lowStock, incidents, opsPending, tasksDue, unread] = await Promise.all([
+    const [conn, lastSync, unpaid, expenseCount, lowStock, incidents, opsPending, tasksDue, unread, fin] = await Promise.all([
       supabase.from('loyverse_connections').select('status').eq('business_id', bid).maybeSingle(),
       supabase.from('loyverse_sync_logs').select('status').eq('business_id', bid).order('started_at', { ascending: false }).limit(1).maybeSingle(),
       supabase.from('expenses').select('id', { count: 'exact', head: true }).eq('business_id', bid).eq('payment_status', 'unpaid'),
@@ -37,6 +37,7 @@ export function useCharacterStatus() {
       supabase.from('operational_tasks').select('id', { count: 'exact', head: true }).eq('business_id', bid).eq('task_date', today).eq('status', 'pending'),
       supabase.from('task_occurrences').select('id', { count: 'exact', head: true }).eq('status', 'pending').lte('active_date', today),
       supabase.from('notification_logs').select('id', { count: 'exact', head: true }).is('read_at', null).is('dismissed_at', null),
+      supabase.rpc('financial_summary', { p_business: bid, p_from: today.slice(0, 8) + '01', p_to: today }),
     ])
     const failed = (r: { error: unknown }) => Boolean(r.error)
     const unknown: CharacterStatus = { level: 'info', message: "Couldn't check right now" }
@@ -57,9 +58,19 @@ export function useCharacterStatus() {
     // General Manager: needs both sales and costs to judge profit
     const hasSales = conn.data?.status === 'connected'
     const hasExpenses = (expenseCount.count ?? 0) > 0
-    s.gm = hasSales && hasExpenses
-      ? { level: 'ok', message: 'Ready to report on profit' }
-      : { level: 'info', message: `Needs ${!hasSales && !hasExpenses ? 'sales and expense' : !hasSales ? 'sales' : 'expense'} data to judge profit` }
+    const f = fin.error ? null : (fin.data as { profit: { operating_profit: number | null; estimated: boolean }; cogs: { status: string }; sources: { expense_count: number } } | null)
+    if (!hasSales || !hasExpenses) s.gm = { level: 'info', message: `Needs ${!hasSales && !hasExpenses ? 'sales and expense' : !hasSales ? 'sales' : 'expense'} data to judge profit` }
+    else if (!f) s.gm = { level: 'ok', message: 'Ready to report on profit' }
+    else if (f.cogs.status === 'no_sales') s.gm = { level: 'info', message: 'No sales yet this month' }
+    else if (!f.sources.expense_count) s.gm = { level: 'info', message: 'No expenses recorded this month yet' }
+    else if (f.profit.operating_profit === null) s.gm = { level: 'warning', message: 'Add item costs in Loyverse to see profit' }
+    else {
+      const p = Number(f.profit.operating_profit)
+      const est = f.profit.estimated ? ' (est.)' : ''
+      s.gm = p >= 0
+        ? { level: 'ok', message: `This month so far: ${formatPeso(p)} profit${est}` }
+        : { level: 'warning', message: `This month so far: ${formatPeso(Math.abs(p))} loss${est}` }
+    }
 
     // Inventory Manager
     if (failed(lowStock)) s.inventory = unknown

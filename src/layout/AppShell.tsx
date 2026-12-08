@@ -71,7 +71,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
     : 'None recorded'
 
   return (
-    <header className="sticky top-0 z-30 border-b border-black/20 bg-roast/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b print:hidden border-black/20 bg-roast/95 backdrop-blur">
       <div className="flex items-center gap-3 px-3 py-2 md:px-5">
         <button className="rounded-lg p-2 text-cream hover:bg-white/10 lg:hidden" onClick={onMenu} aria-label="Open menu">
           <Menu className="h-5 w-5" />
@@ -152,10 +152,10 @@ export default function AppShell() {
   useEffect(() => setMenuOpen(false), [location.pathname])
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col print:block print:h-auto">
       <TopBar onMenu={() => setMenuOpen(true)} />
-      <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-60 shrink-0 border-r border-latte bg-cream/70 lg:block">
+      <div className="flex min-h-0 flex-1 print:block">
+        <aside className="hidden w-60 shrink-0 border-r border-latte bg-cream/70 lg:block print:!hidden">
           <NavList />
         </aside>
 
@@ -179,7 +179,7 @@ export default function AppShell() {
           )}
         </AnimatePresence>
 
-        <main className="min-w-0 flex-1 overflow-y-auto">
+        <main className="min-w-0 flex-1 overflow-y-auto print:overflow-visible">
           <AnimatePresence mode="wait">
             <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               <Outlet />
