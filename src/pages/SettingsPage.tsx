@@ -7,6 +7,7 @@ import { errorMessage } from '../lib/format'
 import CharacterEditor from '../settings/CharacterEditor'
 import LogoUploader from '../settings/LogoUploader'
 import SystemCheck from '../settings/SystemCheck'
+import PersonalSettings from '../settings/PersonalSettings'
 import { ErrorState, LoadingState, Spinner } from '../components/States'
 
 const DAYS: { key: string; label: string }[] = [
@@ -196,6 +197,7 @@ export default function SettingsPage() {
       <BusinessProfile />
       <OperatingHours />
       <CharacterEditor />
+      <PersonalSettings />
       <LoyverseStatus />
       <SystemCheck />
     </div>

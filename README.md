@@ -6,19 +6,67 @@ A Sims-inspired café world for **HWYL Community Cafe**: click a character to op
 
 ---
 
-## Where we are: Phase 3 of 7 — The Accountant
+## Where we are: Phase 4 of 7 — The Personal Assistant
 
 | Phase | What gets built | Status |
 |---|---|---|
 | 1 | Project, login, full database + security, app shell, top bar, settings | ✅ done |
 | 2 | The playable 2.5D café scene with the six animated characters | ✅ done |
-| **3** | Accountant: expenses, receipts, CSV import/export | **← you are here** |
-| 4 | Personal Assistant: tasks with midnight carryover, goals, habits, reminders | next |
+| 3 | Accountant: expenses, receipts, CSV import/export | ✅ done |
+| **4** | Personal Assistant: tasks with midnight carryover, goals, habits, reminders | **← you are here** |
 | 5 | Loyverse connection + Sales Manager dashboard | needs your Loyverse token |
-| 6 | General Manager (profit & cash flow), Inventory, Operations | |
+| 6 | General Manager (profit & cash flow), Inventory, Operations | next: Inventory + Operations first |
 | 7 | Reports and exports, polish | |
 
 See `docs/ARCHITECTURE.md` for how everything fits together.
+
+---
+
+# Phase 4 update — Mika, your Personal Assistant (about 10 minutes)
+
+## 1. Run two SQL files in Supabase (in order)
+
+SQL Editor → New query → paste → Run, for each:
+
+| Order | File | What it does |
+|---|---|---|
+| 1 | `supabase/migrations/0010_personal_assistant.sql` | The task carryover engine, complete/dismiss actions, reminder scheduling |
+| 2 | `supabase/migrations/0011_schedules.sql` | Switches on the two server jobs: **00:01 Manila daily carryover** and **reminders every 5 minutes** |
+
+At the end, file 2 shows a small table listing **hwyl-reminders** and **hwyl-task-rollover**. That means the jobs are on.
+
+**If file 2 gives an error about `pg_cron`:** in Supabase, open **Integrations → Cron** (or **Database → Extensions**, search "pg_cron") and click **Enable**. Then run file 2 again.
+*(Without it, Mika still works. Carryover happens the moment you open Mika's page, and reminders are checked every minute while the site is open. The jobs just make it happen at midnight even when nobody is looking.)*
+
+## 2. Upload the code
+
+Unzip `hwyl-phase-4.zip` → GitHub **hwyl** repo → **Add file → Upload files** → drag in everything inside `hwyl` → **Commit changes**. Wait for Vercel to show **Ready**.
+
+## 3. Try it
+
+Click **Mika** in the café (or **Personal Assistant** in the menu).
+
+| Tab | What it does |
+|---|---|
+| **Today** | Your list for today: carried-over tasks first, then today's, then what you've done. **Quick add** a task by typing and pressing Enter. Tick to complete; ✕ dismisses (with Undo). Today's **habits** and **upcoming reminders** are on the right. |
+| **All tasks** | Every task. Edit it, **Stop** it (history is kept) or delete it for good. Repeats: daily, weekdays, certain days, monthly, or every N days. |
+| **Overdue & carried** | Everything waiting, oldest first, showing its original due date. Plus repeating tasks you missed in the last 30 days, with **Restore**. |
+| **Completed** | A 30-day chart of finished tasks. Click a day to see what you completed. **Completion report** downloads 90 days as CSV. |
+| **Life goals** | Unlimited goals by category. Measure progress by milestones, a number (₱, km, books…) or your own %. Each goal has its own page with a progress chart. |
+| **Habits** | Tick daily or "3× a week" habits, see streaks 🔥, and fill in missed days on a 5-week grid. |
+| **Reminders** | One-time, daily, weekly, monthly, yearly (birthdays) or every N days. Notify at the time or up to a day before. |
+
+**The bell 🔔** (top right) is your notification center: reminders, carryover summaries and, later, low stock and sync problems. Tick **Browser pop-ups** to also get a pop-up while HWYL is open in a browser tab. *HWYL does not send phone push notifications.*
+
+**Settings → Personal task carryover** lets you choose what happens to unfinished one-off and repeating tasks.
+
+### How carryover works (the rules you asked for)
+- Just after midnight (Manila), unfinished tasks **move** to the new day. They keep their **original creation date and original due date**, and get a "carried over" label.
+- A task **never appears twice**, because the same record moves forward instead of being copied.
+- Repeating tasks: a new one appears on each scheduled day. If yesterday's wasn't done, it's marked **missed** (you can change this, but it's never shown twice in one day).
+- Completed tasks go to the **Completed** archive. The next repeat still appears as scheduled.
+- **Nothing is deleted** by the carryover. Every move is recorded in the task's history.
+- **Run carryover now** (bottom of Today) does it by hand. It's safe to click any number of times.
 
 ---
 
@@ -26,7 +74,7 @@ See `docs/ARCHITECTURE.md` for how everything fits together.
 
 **No SQL to run this time.** The tables were created in Phase 1.
 
-1. Unzip `hwyl-phase-3.zip`.
+1. Unzip the project zip.
 2. GitHub → your **hwyl** repo → **Add file → Upload files** → drag in **everything inside** the `hwyl` folder → **Commit changes**.
 3. Wait for Vercel to show **Ready**, then click **Lito** in the café (or **Expenses** in the menu).
 
@@ -120,6 +168,8 @@ The database is created by running the SQL files, **in order**, one at a time.
    | 7 | `0007_bootstrap.sql` | the first-login setup that creates HWYL Community Cafe |
    | 8 | `0008_grants.sql` | lets signed-in users reach the tables (security rules still apply) |
    | 9 | `0009_branding.sql` | logo storage (Phase 2) |
+   | 10 | `0010_personal_assistant.sql` | task carryover engine & reminders (Phase 4) |
+   | 11 | `0011_schedules.sql` | midnight & 5-minute server jobs (Phase 4) |
 
    Supabase may show a warning like *"This query has destructive operations"* or *"…contains statements that may affect RLS"*. That's expected — click **Run this query**.
 

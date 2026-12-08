@@ -85,6 +85,7 @@ src/
   settings/                  character editor, logo upload, system check
   accountant/                Lito's expense module: list, form, report, recurring,
                              import, suppliers, categories
+  assistant/                 Mika: today, tasks, archive, overdue, goals, habits, reminders
   pages/                     café, settings, module pages
   components/                loading / error / empty states
   lib/                       Supabase client, ₱ + Manila formatting, character list
@@ -110,3 +111,15 @@ supabase/migrations/         SQL files, run in order
 - **Monthly report** uses `transaction_date`, the accrual view of when the cost was incurred. The cash view, by `payment_date`, arrives with the General Manager in Phase 6.
 - Chart colours: maroon = operating, caramel = stock purchase, blue = equipment. All three were checked for colour-blind separation and contrast. Every chart has a table version.
 - After any change, the app sends a "data changed" signal, so the top bar and the café's status bubbles refresh straight away.
+
+## The Personal Assistant (Phase 4)
+
+- **Database does the work.** These functions live in `0010_personal_assistant.sql`:
+  - `run_task_rollover(user, date)` creates the day's repeating tasks, then carries or marks missed whatever is still open from earlier days, logging each step to `task_history`.
+  - `set_task_occurrence_status` completes, reopens or dismisses a task together with its history entry.
+  - `reminder_next` works out the next reminder time in Manila, clamping month-ends and leap days.
+  - `process_due_reminders` turns due reminders into notifications.
+- **Scheduling.** pg_cron runs `run_task_rollover_all()` at 16:01 UTC (00:01 Manila) and `process_due_reminders()` every 5 minutes. The site also calls the per-user versions (`run_my_task_rollover`, `process_my_reminders`). All of them are safe to repeat, so the browser and the server never conflict.
+- **No duplicates, guaranteed by the database:** unique `(task_id, original_due_date)` per occurrence, plus a rule that a task has at most one open occurrence per day. The test script that simulates many days (including days the job didn't run) never produced a duplicate.
+- **Security.** Everything personal is visible only to its owner (Row Level Security). The admin rollover functions can't be called from the website. The per-user wrappers act only on the signed-in person.
+- **Notifications** are rows in `notification_logs` with a `dedupe_key`, so an alert is never raised twice. Browser pop-ups use the standard Notification API and only work while a tab is open. HWYL does not send push notifications.

@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  BarChart3, Bell, Briefcase, Calculator, ClipboardList, Coffee, FileText, LogOut, Menu, Package, Settings, Sparkles, X,
+  BarChart3, Briefcase, Calculator, ClipboardList, Coffee, FileText, LogOut, Menu, Package, Settings, Sparkles, X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import { useBusiness } from '../business/BusinessProvider'
 import { formatManilaDateTime, formatPeso } from '../lib/format'
 import { useTopBarStats } from './useTopBarStats'
+import NotificationCenter from './NotificationCenter'
 
 interface NavItem {
   to: string
@@ -98,15 +99,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
 
         <div className="ml-auto flex items-center gap-3 md:ml-2">
           <div className="hidden sm:block"><Clock /></div>
-          <button className="relative rounded-lg p-2 text-cream hover:bg-white/10" aria-label={`Notifications: ${stats.unreadNotifications} unread`}
-            title="Notification center (coming with the Personal Assistant)">
-            <Bell className="h-5 w-5" />
-            {stats.unreadNotifications > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-alert px-1 text-[10px] font-bold text-white">
-                {stats.unreadNotifications}
-              </span>
-            )}
-          </button>
+          <NotificationCenter />
         </div>
       </div>
       {/* Mobile: the same figures in a compact strip */}
