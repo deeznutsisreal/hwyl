@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/AuthProvider'
 import { BusinessProvider } from './business/BusinessProvider'
@@ -8,12 +9,15 @@ import CafePage from './pages/CafePage'
 import LoginPage from './pages/LoginPage'
 import ModulePage from './pages/ModulePage'
 import SettingsPage from './pages/SettingsPage'
+import { LoadingState } from './components/States'
+
+// Loaded only when opened, so the café itself loads fast
+const AccountantPage = lazy(() => import('./accountant/AccountantPage'))
 
 // What each module will contain. These pages show NO figures until built.
 const PLANS = {
   overview: { phase: 6, plan: ['Net sales, COGS, gross and operating profit', 'Accrual view vs cash-flow view, clearly separated', 'Daily / weekly / monthly / annual summaries and trends', '"Not enough data" wherever a figure can\'t be calculated'] },
   sales: { phase: 5, plan: ['Secure Loyverse connection and sync (no fabricated data)', 'Gross / net sales, discounts, refunds, transactions', 'Best and least sellers, categories, payment methods', 'Compare any two periods, export to CSV'] },
-  expenses: { phase: 3, plan: ['Add, edit and delete expenses with receipt uploads', 'Paid / unpaid tracking, recurring expenses', 'Filters, monthly report and breakdown charts', 'CSV import and export'] },
   inventory: { phase: 6, plan: ['Stock items, purchases, adjustments, waste and spoilage', 'Low-stock alerts and inventory value', 'Recipe mapping and theoretical consumption (never auto-deducted unless you switch it on)', 'CSV import and export'] },
   operations: { phase: 6, plan: ['Employee directory, schedules and attendance', 'Opening, closing and cleaning checklists you can edit', 'Incidents, maintenance and daily manager notes'] },
   personal: { phase: 4, plan: ['Daily tasks with automatic midnight carryover (Manila time) and no duplicates', 'Completed-task archive and overdue view', 'Life goals with milestones and progress', 'Reminders, habits and an in-app notification center'] },
@@ -47,7 +51,7 @@ export default function App() {
         <Route index element={<CafePage />} />
         <Route path="overview" element={<ModulePage route="/overview" {...PLANS.overview} />} />
         <Route path="sales" element={<ModulePage route="/sales" {...PLANS.sales} />} />
-        <Route path="expenses" element={<ModulePage route="/expenses" {...PLANS.expenses} />} />
+        <Route path="expenses" element={<Suspense fallback={<LoadingState label="Opening Lito’s office…" />}><AccountantPage /></Suspense>} />
         <Route path="inventory" element={<ModulePage route="/inventory" {...PLANS.inventory} />} />
         <Route path="operations" element={<ModulePage route="/operations" {...PLANS.operations} />} />
         <Route path="personal" element={<ModulePage route="/personal" {...PLANS.personal} />} />

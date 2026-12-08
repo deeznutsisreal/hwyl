@@ -6,19 +6,43 @@ A Sims-inspired café world for **HWYL Community Cafe**: click a character to op
 
 ---
 
-## Where we are: Phase 2 of 7 — The Virtual Café
+## Where we are: Phase 3 of 7 — The Accountant
 
 | Phase | What gets built | Status |
 |---|---|---|
 | 1 | Project, login, full database + security, app shell, top bar, settings | ✅ done |
-| **2** | The playable 2.5D café scene with the six animated characters | **← you are here** |
-| 3 | Accountant: expenses, receipts, CSV import/export | next |
-| 4 | Personal Assistant: tasks with midnight carryover, goals, habits, reminders | |
+| 2 | The playable 2.5D café scene with the six animated characters | ✅ done |
+| **3** | Accountant: expenses, receipts, CSV import/export | **← you are here** |
+| 4 | Personal Assistant: tasks with midnight carryover, goals, habits, reminders | next |
 | 5 | Loyverse connection + Sales Manager dashboard | needs your Loyverse token |
 | 6 | General Manager (profit & cash flow), Inventory, Operations | |
 | 7 | Reports and exports, polish | |
 
 See `docs/ARCHITECTURE.md` for how everything fits together.
+
+---
+
+# Phase 3 update — Lito's expense tracker (about 5 minutes)
+
+**No SQL to run this time.** The tables were created in Phase 1.
+
+1. Unzip `hwyl-phase-3.zip`.
+2. GitHub → your **hwyl** repo → **Add file → Upload files** → drag in **everything inside** the `hwyl` folder → **Commit changes**.
+3. Wait for Vercel to show **Ready**, then click **Lito** in the café (or **Expenses** in the menu).
+
+## What to try
+
+| Tab | What it does |
+|---|---|
+| **Expenses** | Add, edit and delete expenses. Attach a receipt photo or PDF. Mark bills paid with one click. Filter by period, category, status, payment method or recurring. Search. Totals for paid and unpaid. **Export** downloads exactly what's on screen as a CSV for Excel. |
+| **Monthly report** | Totals for any month, a comparison with the previous month, the split into operating / stock / equipment, a "where the money went" chart, a 12-month trend, payment methods, top vendors and unpaid bills. **Show data tables** gives the same numbers as tables. **Download report** saves a CSV. |
+| **Recurring bills** | Every bill you marked "Recurring", with its next due date (red if overdue). **Record next** pre-fills the next payment for you. Nothing is ever recorded automatically. |
+| **Suppliers** | Your vendors list. You can also save a new one straight from the expense form. |
+| **Categories** | The 16 built-in categories, plus your own. Each has a **type** that decides how it counts in the profit report. |
+
+**Importing a spreadsheet:** Expenses → **Import** → **Download template** to see the format. Save your sheet as CSV and choose it. You'll see a preview first: rows with problems are skipped, and rows that look already recorded are left unticked. After importing, **Undo this import** removes that whole batch.
+
+**A quick test:** add a ₱100 "Test" expense dated today. The top bar's *Today's expenses* updates straight away, and Lito's bubble in the café changes. Delete it afterwards.
 
 ---
 
@@ -32,7 +56,7 @@ Supabase → **SQL Editor** → **New query** → paste all of `supabase/migrati
 
 ## 2. Upload the new code to GitHub
 
-1. Unzip `hwyl-phase-2.zip`.
+1. Unzip the project zip.
 2. On GitHub, open your **hwyl** repository → **Add file → Upload files**.
 3. Open the unzipped `hwyl` folder, select **everything inside it**, and drag it onto the page. GitHub replaces files that changed and adds the new ones.
 4. Commit message: `Phase 2: virtual café`. Click **Commit changes**.

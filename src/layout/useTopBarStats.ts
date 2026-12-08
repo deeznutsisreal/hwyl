@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { errorMessage, manilaDayAndTime, manilaToday } from '../lib/format'
 import { useBusiness } from '../business/BusinessProvider'
+import { useDataChanged } from '../lib/events'
 
 export type SalesFigure =
   | { kind: 'not_connected' }
@@ -75,6 +76,8 @@ export function useTopBarStats(): TopBarStats & { reload: () => void } {
       setState((s) => ({ ...s, loading: false, error: errorMessage(err) }))
     }
   }, [business.id])
+
+  useDataChanged(load)
 
   useEffect(() => {
     load()

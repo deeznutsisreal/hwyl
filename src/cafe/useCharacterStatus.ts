@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { manilaToday } from '../lib/format'
 import { useBusiness } from '../business/BusinessProvider'
 import type { CharacterKey } from '../lib/characters'
+import { useDataChanged } from '../lib/events'
 
 export type StatusLevel = 'ok' | 'info' | 'warning' | 'alert'
 
@@ -84,6 +85,8 @@ export function useCharacterStatus() {
     setStatus(s)
     setLoaded(true)
   }, [business.id])
+
+  useDataChanged(load)
 
   useEffect(() => {
     load()

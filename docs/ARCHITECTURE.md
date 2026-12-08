@@ -83,6 +83,8 @@ src/
   cafe/                      the virtual café: isometric drawing kit, avatars,
                              furniture, the scene, live character status
   settings/                  character editor, logo upload, system check
+  accountant/                Lito's expense module: list, form, report, recurring,
+                             import, suppliers, categories
   pages/                     café, settings, module pages
   components/                loading / error / empty states
   lib/                       Supabase client, ₱ + Manila formatting, character list
@@ -98,3 +100,13 @@ supabase/migrations/         SQL files, run in order
 - Lighting follows Manila time. Idle animations are CSS and switch off for people who've set "reduce motion".
 - Every person and object is keyboard-focusable with a text label for screen readers.
 - **Walking** (`cafe/walking.ts`): a hand-made network of walkable spots and straight paths, each checked against the furniture so nobody walks through a table, counter or glass wall. Each person has a home spot, an area they may wander into, and a pull back toward home. They walk at about one tile per second, pause for 1.5–10 seconds, show their back when walking away, and stop while hovered or selected. Furniture is built once and only the people are redrawn, so it stays smooth (60 fps in testing). Walking switches off for people who've set "reduce motion".
+
+## The Accountant (Phase 3)
+
+- Expenses for the chosen period are fetched in one query, with category and supplier included. Filtering, totals and paging happen in the browser. A café's volume (hundreds a month) makes this instant. The query is capped at 5,000 rows.
+- **Receipts** go to the private `receipts` bucket under `<business_id>/<expense_id>/…`. They are opened with a 2-minute signed link, never a public URL. Deleting an expense also deletes its receipt.
+- **Recurring bills:** the first expense marked "Recurring" holds the schedule. Each later payment is a normal expense linked to it by `recurring_parent_id`. The next due date is worked out from the latest payment (month-ends clamp: Jan 31 → Feb 28). Nothing is created automatically.
+- **CSV import** checks every row (required columns, known category, valid date and amount). It flags likely duplicates (same date, name and amount already recorded) and tags the whole batch with an `import_batch_id`, so one click undoes it.
+- **Monthly report** uses `transaction_date`, the accrual view of when the cost was incurred. The cash view, by `payment_date`, arrives with the General Manager in Phase 6.
+- Chart colours: maroon = operating, caramel = stock purchase, blue = equipment. All three were checked for colour-blind separation and contrast. Every chart has a table version.
+- After any change, the app sends a "data changed" signal, so the top bar and the café's status bubbles refresh straight away.
