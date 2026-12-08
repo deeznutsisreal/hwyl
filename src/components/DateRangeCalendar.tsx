@@ -154,7 +154,7 @@ export default function DateRangeCalendar({ month, onMonthChange, days, selectio
                 >
                   {!isEnd && !inSel && net > 0 && <span className="pointer-events-none absolute inset-0" style={{ background: `rgba(122, 82, 48, ${intensity})` }} />}
                   <span className="relative text-xs font-bold">{Number(d.slice(8))}</span>
-                  {net !== 0 && <span className={`relative truncate text-[10px] font-bold tabular-nums ${isEnd ? '' : 'text-espresso'}`}><span className="sm:hidden">{tiny(net)}</span><span className="hidden sm:inline">{compact(net)}</span></span>}
+                  {net !== 0 && <span className={`relative truncate text-[10px] font-bold tabular-nums max-[359px]:hidden ${isEnd ? '' : 'text-espresso'}`}><span className="sm:hidden">{tiny(net)}</span><span className="hidden sm:inline">{compact(net)}</span></span>}
                 </div>
               )
             })}

@@ -248,11 +248,11 @@ export default function ExpenseList({ categories, suppliers, reloadSuppliers, on
                   <li key={r.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-cream/50 md:grid-cols-[90px_1fr_170px_150px_120px_auto]">
                     <div className="hidden text-sm text-sepia md:block">{formatDate(r.transaction_date)}</div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate font-bold text-espresso">{r.name}</span>
+                      <div className="flex items-start gap-2 md:items-center">
+                        <span className="min-w-0 break-words font-bold text-espresso md:truncate">{r.name}</span>
                         {(r.is_recurring || r.recurring_parent_id) && <Repeat className="h-3.5 w-3.5 shrink-0 text-sepia" aria-label="Recurring" />}
                       </div>
-                      <div className="truncate text-xs text-sepia">
+                      <div className="break-words text-xs text-sepia md:truncate">
                         <span className="md:hidden">{formatDate(r.transaction_date)} · </span>
                         {r.suppliers?.name ?? r.vendor_name ?? 'No vendor'} · {paymentMethodLabel(r.payment_method)}
                         {r.description ? ` · ${r.description}` : ''}
@@ -267,7 +267,7 @@ export default function ExpenseList({ categories, suppliers, reloadSuppliers, on
                         ? <span className="text-xs font-bold text-leaf">Paid {formatDate(r.payment_date)}</span>
                         : <span className="rounded-full bg-amber/25 px-2 py-0.5 text-xs font-bold text-sepia">Unpaid</span>}
                     </div>
-                    <div className="text-right font-bold tabular-nums text-espresso">
+                    <div className="self-start whitespace-nowrap text-right font-bold tabular-nums text-espresso md:self-center">
                       {formatPeso(r.amount)}
                       <div className="text-xs font-bold md:hidden">{r.payment_status === 'paid' ? <span className="text-leaf">Paid</span> : <span className="text-caramel">Unpaid</span>}</div>
                     </div>

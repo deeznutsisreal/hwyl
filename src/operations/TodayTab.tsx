@@ -110,14 +110,16 @@ export default function TodayTab({ employees, onReportIncident }: { employees: E
   return (
     <div className="space-y-4">
       <div className="card flex flex-wrap items-center gap-3 p-4">
-        <button className="btn-ghost !px-2" aria-label="Previous day" onClick={() => setDate(addDays(date, -1))}><ChevronLeft className="h-5 w-5" /></button>
-        <div className="min-w-[180px] text-center">
-          <div className="font-display text-xl text-espresso">{fmtDay(date, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
-          <div className="text-xs text-sepia">{date === today ? 'Today' : date < today ? 'Past day (read the record, fix if needed)' : 'Upcoming'}</div>
+        <div className="flex min-w-0 flex-1 basis-64 items-center justify-between gap-1">
+          <button className="btn-ghost shrink-0 !px-2" aria-label="Previous day" onClick={() => setDate(addDays(date, -1))}><ChevronLeft className="h-5 w-5" /></button>
+          <div className="min-w-0 text-center">
+            <div className="break-words font-display text-xl leading-tight text-espresso">{fmtDay(date, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+            <div className="text-xs text-sepia">{date === today ? 'Today' : date < today ? 'Past day (read the record, fix if needed)' : 'Upcoming'}</div>
+          </div>
+          <button className="btn-ghost shrink-0 !px-2" aria-label="Next day" onClick={() => setDate(addDays(date, 1))}><ChevronRight className="h-5 w-5" /></button>
         </div>
-        <button className="btn-ghost !px-2" aria-label="Next day" onClick={() => setDate(addDays(date, 1))}><ChevronRight className="h-5 w-5" /></button>
         {date !== today && <button className="btn-ghost text-sm" onClick={() => setDate(today)}>Back to today</button>}
-        <input type="date" className="input ml-auto w-auto" aria-label="Choose a day" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+        <input type="date" className="input w-full sm:ml-auto sm:w-auto" aria-label="Choose a day" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
       </div>
 
       {error && <ErrorState message={error} onRetry={load} />}

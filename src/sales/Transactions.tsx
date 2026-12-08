@@ -67,17 +67,18 @@ export default function Transactions({ range }: { range: Range }) {
             const net = r.gross_sales - r.total_discount
             return (
               <li key={r.id} className={r.cancelled_at ? 'opacity-50' : ''}>
-                <button className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-cream/40" onClick={() => setOpen(isOpen ? null : r.id)} aria-expanded={isOpen}>
-                  {isOpen ? <ChevronDown className="h-4 w-4 text-sepia" /> : <ChevronRight className="h-4 w-4 text-sepia" />}
-                  <span className="w-28 shrink-0 text-sepia">{time(r.receipt_date)}</span>
-                  <span className="w-20 shrink-0 font-mono text-xs">#{r.receipt_number}</span>
+                <button className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-cream/40 sm:gap-3 sm:px-4" onClick={() => setOpen(isOpen ? null : r.id)} aria-expanded={isOpen}>
+                  {isOpen ? <ChevronDown className="h-4 w-4 shrink-0 text-sepia" /> : <ChevronRight className="h-4 w-4 shrink-0 text-sepia" />}
+                  <span className="shrink-0 text-sepia sm:w-28">{time(r.receipt_date)}</span>
+                  <span className="hidden w-20 shrink-0 font-mono text-xs sm:inline">#{r.receipt_number}</span>
                   {r.receipt_type === 'REFUND' && <span className="rounded-full bg-alert/15 px-2 py-0.5 text-[11px] font-bold text-alert">Refund</span>}
                   {r.cancelled_at && <span className="rounded-full bg-latte px-2 py-0.5 text-[11px] font-bold text-sepia">Cancelled</span>}
-                  <span className="min-w-0 flex-1 truncate text-espresso/80">{r.sales_line_items.sort((a, b) => a.line_index - b.line_index).map((l) => `${l.quantity}× ${l.item_name}`).join(', ')}</span>
+                  <span className="line-clamp-2 min-w-0 flex-1 break-words text-espresso/80 sm:line-clamp-1">{r.sales_line_items.sort((a, b) => a.line_index - b.line_index).map((l) => `${l.quantity}× ${l.item_name}`).join(', ')}</span>
                   <span className={`shrink-0 font-bold tabular-nums ${r.receipt_type === 'REFUND' ? 'text-alert' : ''}`}>{r.receipt_type === 'REFUND' ? '−' : ''}{formatPeso(net)}</span>
                 </button>
                 {isOpen && (
-                  <div className="bg-cream/40 px-12 py-3 text-xs">
+                  <div className="bg-cream/40 px-4 py-3 text-xs sm:px-12">
+                    <div className="mb-1 font-mono text-sepia sm:hidden">Receipt #{r.receipt_number}</div>
                     <table className="w-full max-w-lg">
                       <tbody>
                         {r.sales_line_items.map((l) => <tr key={l.line_index}><td className="py-0.5">{l.quantity}× {l.item_name}{l.variant_name ? ` (${l.variant_name})` : ''}</td><td className="text-right tabular-nums">{formatPeso(l.total_money)}</td></tr>)}

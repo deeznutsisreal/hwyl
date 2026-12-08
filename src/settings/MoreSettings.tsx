@@ -117,7 +117,8 @@ const ELSEWHERE: { label: string; who: string; to: string }[] = [
   { label: 'Recurring bills', who: 'Lito · Expenses', to: '/expenses?tab=recurring' },
   { label: 'Automatic stock deduction', who: 'Tess · Inventory', to: '/inventory?tab=settings' },
   { label: 'Daily checklists', who: 'Jun · Operations', to: '/operations?tab=checklists' },
-  { label: 'Staff', who: 'Jun · Operations', to: '/operations?tab=staff' },
+  { label: 'Staff & attendance logins', who: 'Jun · Operations', to: '/operations?tab=staff' },
+  { label: 'Attendance, corrections & café network', who: 'Jun · Operations', to: '/operations?tab=attendance' },
 ]
 
 export function SettingsElsewhere() {

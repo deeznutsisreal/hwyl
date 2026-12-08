@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom'
 import CharacterHeader, { Tabs } from '../components/CharacterHeader'
 import { useEmployees } from './data'
 import TodayTab from './TodayTab'
-import { AttendanceTab, ScheduleTab, StaffTab } from './StaffTabs'
+import { ScheduleTab, StaffTab } from './StaffTabs'
+import { AttendanceTab } from './AttendanceAdmin'
 import { ChecklistsTab, DailyLogTab, IncidentForm, IncidentsTab, MaintenanceTab } from './OpsTabs'
 
 const TABS = [

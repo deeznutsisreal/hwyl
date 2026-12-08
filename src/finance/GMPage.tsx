@@ -37,7 +37,7 @@ function Kpi({ label, value, help, delta, tone = 'text-espresso', note }: { labe
   return (
     <div className="card min-w-0 p-4" title={help}>
       <div className="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-sepia">{label}<Info className="h-3 w-3 opacity-60" aria-label={help} /></div>
-      <div className={`mt-1 truncate font-display text-2xl ${value === ND ? 'text-sepia !text-lg' : tone}`} title={value}>{value}</div>
+      <div className={`mt-1 break-words font-display text-2xl leading-tight ${value === ND ? 'text-sepia !text-lg' : tone}`} title={value}>{value}</div>
       <div className="flex flex-wrap items-center gap-2 text-[11px] text-sepia">{note}{delta}</div>
     </div>
   )
@@ -171,7 +171,7 @@ export default function GMPage() {
 
           {view === 'accrual' ? (
             <>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 md:grid-cols-4">
                 <Kpi label="Net sales" value={peso(f.sales.net_sales)} help="Gross sales − discounts − refunds, from Loyverse" delta={change(f.sales.net_sales, c?.sales.net_sales)} />
                 <Kpi label="Gross profit" value={peso(f.profit.gross_profit)} help="Net sales − cost of goods sold" tone={tone(f.profit.gross_profit)}
                   note={f.profit.estimated && f.profit.gross_profit !== null ? <span className="rounded bg-amber/20 px-1 font-bold text-roast">estimated</span> : undefined} delta={change(f.profit.gross_profit, c?.profit.gross_profit)} />
@@ -207,7 +207,7 @@ export default function GMPage() {
             </>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 md:grid-cols-4">
                 <Kpi label="Cash in" value={formatPeso(f.cash.cash_in)} help="Payments customers made (cash, card, e-wallet), minus refunds paid back" delta={change(f.cash.cash_in, c?.cash.cash_in)}
                   note={f.cash.tips_included ? `incl. ${formatPeso(f.cash.tips_included)} tips` : undefined} />
                 <Kpi label="Cash out" value={formatPeso(f.cash.cash_out)} help="Bills marked paid, on the date they were paid" delta={change(f.cash.cash_out, c?.cash.cash_out, true)} />

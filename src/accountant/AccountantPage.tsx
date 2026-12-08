@@ -51,7 +51,7 @@ export default function AccountantPage() {
         </div>
       </header>
 
-      <nav className="flex gap-1 overflow-x-auto border-b border-latte" role="tablist">
+      <nav className="-mx-4 flex gap-1 overflow-x-auto border-b border-latte px-4 [scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:mx-0 sm:px-0" role="tablist" aria-label="Sections">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
             className={`shrink-0 border-b-2 px-4 py-2 text-sm font-bold transition ${tab === t.id ? 'border-maroon text-maroon' : 'border-transparent text-sepia hover:text-roast'}`}>

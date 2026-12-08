@@ -50,7 +50,7 @@ function Kpi({ label, value, help, delta, tone = 'text-espresso' }: { label: str
   return (
     <div className="card min-w-0 p-4" title={help}>
       <div className="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-sepia">{label}{help && <Info className="h-3 w-3 opacity-60" aria-label={help} />}</div>
-      <div className={`mt-1 truncate font-display text-2xl ${tone}`}>{value}</div>
+      <div className={`mt-1 break-words font-display text-2xl leading-tight ${tone}`}>{value}</div>
       <div className="h-4">{delta}</div>
     </div>
   )
@@ -323,7 +323,7 @@ export default function SalesPage() {
           {!data && !error && <LoadingState label="Crunching the numbers…" />}
           {data && s && (
             <>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 md:grid-cols-4">
                 <Kpi label="Net sales" value={formatPeso(s.net_sales)} help="Gross sales − discounts − refunds" delta={<Delta now={s.net_sales} before={c?.net_sales} />} tone="text-maroon" />
                 <Kpi label="Gross sales" value={formatPeso(s.gross_sales)} help="Sales before discounts and refunds" delta={<Delta now={s.gross_sales} before={c?.gross_sales} />} />
                 <Kpi label="Transactions" value={s.transactions.toLocaleString('en-PH')} help="Completed sale receipts (cancelled receipts excluded)" delta={<Delta now={s.transactions} before={c?.transactions} />} />

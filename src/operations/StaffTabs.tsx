@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Copy, Download, Plus, Trash2, UserPlus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Copy, KeyRound, Plus, Smartphone, Trash2, UserPlus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { errorMessage, manilaToday } from '../lib/format'
-import { downloadCsv, toCsv } from '../lib/csv'
+import { AttendanceNetworkError, callAttendance } from '../lib/attendanceApi'
 import { emitDataChanged, useDataChanged } from '../lib/events'
 import { useBusiness } from '../business/BusinessProvider'
 import { Modal } from '../components/Modal'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import { addDays } from '../sales/periods'
-import { ATT_STATUS, clock, empName, fmtDay, hhmm, hoursBetween, type AttStatus, type Attendance, type Employee, type Shift } from './data'
+import { empName, fmtDay, hhmm, type Employee, type Shift } from './data'
 
 /* ---------------- Staff directory ---------------- */
 export function StaffTab({ employees, loading, error, reload }: { employees: Employee[]; loading: boolean; error: string | null; reload: () => void }) {
@@ -52,7 +52,7 @@ export function StaffTab({ employees, loading, error, reload }: { employees: Emp
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-maroon font-bold text-cream">{e.full_name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase()}</div>
                 <div className="min-w-0">
                   <div className="truncate font-bold text-espresso">{e.full_name}{e.nickname && <span className="font-normal text-sepia"> “{e.nickname}”</span>}</div>
-                  <div className="text-xs text-sepia">{e.position || 'No position set'}{e.employment_status !== 'active' && ` · ${e.employment_status}`}</div>
+                  <div className="text-xs text-sepia">{e.position || 'No position set'}{e.employment_status !== 'active' && ` · ${e.employment_status}`}{e.user_id && <span className="ml-1 inline-flex items-center gap-0.5 rounded bg-leaf/10 px-1 font-bold text-leaf"><Smartphone className="h-3 w-3" />app login</span>}</div>
                 </div>
               </div>
               {(e.phone || e.email) && <div className="mt-2 truncate text-xs text-roast">{[e.phone, e.email].filter(Boolean).join(' · ')}</div>}
@@ -75,8 +75,65 @@ export function StaffTab({ employees, loading, error, reload }: { employees: Emp
           <p className="text-xs text-sepia sm:col-span-2">Staff are never deleted, so their attendance history stays. Set them to “No longer working here” instead.</p>
           <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" className="btn-ghost" onClick={() => setEdit(null)}>Cancel</button><button className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
         </form>
+        {edit && edit !== 'new' && <StaffLogin employee={employees.find((x) => x.id === edit.id) ?? edit} onChanged={reload} />}
       </Modal>
     </div>
+  )
+}
+
+/** Owner/manager: give a staff member their own attendance login (checked again on the server). */
+function StaffLogin({ employee, onChanged }: { employee: Employee; onChanged: () => void }) {
+  const [email, setEmail] = useState(employee.email ?? '')
+  const [pw, setPw] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [confirmRemove, setConfirmRemove] = useState(false)
+  const has = !!employee.user_id
+
+  async function run(action: string, payload: Record<string, unknown>) {
+    setBusy(true); setMsg(null)
+    try {
+      const r = await callAttendance(action, { employee_id: employee.id, ...payload })
+      setMsg({ ok: r.ok, text: r.message ?? (r.ok ? 'Done.' : 'That didn’t work.') })
+      if (r.ok) { setPw(''); setConfirmRemove(false); emitDataChanged(); onChanged() }
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof AttendanceNetworkError ? e.message : errorMessage(e) })
+    } finally { setBusy(false) }
+  }
+  const pwOk = pw.length >= 8 && pw.length <= 72
+
+  return (
+    <section className="mt-5 border-t border-latte pt-4">
+      <h3 className="flex items-center gap-2 font-display text-lg text-maroon"><Smartphone className="h-5 w-5" /> Attendance login</h3>
+      <p className="mt-1 text-sm text-sepia">Lets {empName(employee)} clock in and out on their own phone. They see only their own attendance: no sales, money or other data. Their sign-in page:</p>
+      <p className="mt-1 rounded-lg bg-cream px-2 py-1 font-mono text-xs text-roast [overflow-wrap:anywhere]">{window.location.origin}/staff</p>
+      {has ? (
+        <div className="mt-3 space-y-3">
+          <p className="break-words text-sm text-roast">Signs in as <b className="break-all">{employee.login_email ?? 'their email'}</b></p>
+          <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (pwOk) run('reset_password', { password: pw }) }}>
+            <input className="input min-w-0 flex-1 basis-48" type="password" autoComplete="new-password" placeholder="New password (8+ characters)" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="New password for staff login" />
+            <button className="btn-ghost border border-latte" disabled={!pwOk || busy}><KeyRound className="h-4 w-4" /> Set new password</button>
+          </form>
+          {!confirmRemove
+            ? <button className="btn-ghost text-sm text-alert" onClick={() => setConfirmRemove(true)} disabled={busy}>Remove login…</button>
+            : <div className="flex flex-wrap items-center gap-2 rounded-xl bg-alert/10 p-3 text-sm text-alert">
+                <span className="min-w-0 flex-1">They won’t be able to sign in any more. Their attendance history is kept.</span>
+                <button className="btn-ghost !py-1 text-sm" onClick={() => setConfirmRemove(false)}>Cancel</button>
+                <button className="rounded-lg bg-alert px-3 py-1 text-sm font-bold text-white" disabled={busy} onClick={() => run('remove_login', {})}>Remove login</button>
+              </div>}
+        </div>
+      ) : employee.employment_status !== 'active' ? (
+        <p className="mt-2 text-sm text-sepia">Only active staff can have a login.</p>
+      ) : (
+        <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (pwOk) run('create_login', { email, password: pw }) }}>
+          <div><label className="label" htmlFor="sl-email">Login email</label><input id="sl-email" className="input" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
+          <div><label className="label" htmlFor="sl-pw">Starting password</label><input id="sl-pw" className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="8+ characters" required /></div>
+          <p className="text-xs text-sepia sm:col-span-2">Give them the password in person. They can change it after signing in. Passwords are stored securely by Supabase (never in plain text), and no email is sent.</p>
+          <div className="sm:col-span-2"><button className="btn-primary" disabled={busy || !pwOk || !email.trim()}>{busy ? 'Creating…' : 'Create login'}</button></div>
+        </form>
+      )}
+      {msg && <p className={`mt-2 text-sm ${msg.ok ? 'text-leaf' : 'text-alert'}`} role="status">{msg.text}</p>}
+    </section>
   )
 }
 
@@ -183,78 +240,6 @@ export function ScheduleTab({ employees }: { employees: Employee[] }) {
           <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" className="btn-ghost" onClick={() => setAdd(null)}>Cancel</button><button className="btn-primary">Add shift</button></div>
         </form>
       </Modal>
-    </div>
-  )
-}
-
-/* ---------------- Attendance records ---------------- */
-export function AttendanceTab({ employees }: { employees: Employee[] }) {
-  const { business } = useBusiness()
-  const [from, setFrom] = useState(addDays(manilaToday(), -13))
-  const [to, setTo] = useState(manilaToday())
-  const [who, setWho] = useState('')
-  const [rows, setRows] = useState<Attendance[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const load = useCallback(async () => {
-    let q = supabase.from('attendance_records').select('*').eq('business_id', business.id).gte('work_date', from).lte('work_date', to).order('work_date', { ascending: false })
-    if (who) q = q.eq('employee_id', who)
-    const { data, error } = await q
-    if (error) { setError(errorMessage(error)); return }
-    setError(null); setRows(data as Attendance[])
-  }, [business.id, from, to, who])
-  useEffect(() => { setRows(null); load() }, [load])
-  useDataChanged(load)
-  const byId = (id: string) => employees.find((e) => e.id === id)
-  const totals = useMemo(() => {
-    const t = new Map<string, { hours: number; days: number; late: number; absent: number }>()
-    for (const r of rows ?? []) {
-      const x = t.get(r.employee_id) ?? { hours: 0, days: 0, late: 0, absent: 0 }
-      const h = hoursBetween(r.clock_in, r.clock_out)
-      if (h) x.hours += h
-      if (['present', 'late', 'half_day'].includes(r.status)) x.days++
-      if (r.status === 'late') x.late++
-      if (r.status === 'absent') x.absent++
-      t.set(r.employee_id, x)
-    }
-    return [...t.entries()]
-  }, [rows])
-
-  return (
-    <div className="space-y-4">
-      <div className="card flex flex-wrap items-end gap-3 p-4">
-        <div><label className="label" htmlFor="a-who">Staff</label><select id="a-who" className="input" value={who} onChange={(e) => setWho(e.target.value)}><option value="">Everyone</option>{employees.map((e) => <option key={e.id} value={e.id}>{e.full_name}</option>)}</select></div>
-        <div><label className="label" htmlFor="a-from">From</label><input id="a-from" type="date" className="input" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} /></div>
-        <div><label className="label" htmlFor="a-to">To</label><input id="a-to" type="date" className="input" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} /></div>
-        <button className="btn-ghost ml-auto border border-latte" disabled={!rows?.length} onClick={() => rows && downloadCsv(`hwyl-attendance-${from}-to-${to}.csv`, toCsv(['Date', 'Staff', 'Status', 'Clock in', 'Clock out', 'Hours', 'Notes'], rows.map((r) => [r.work_date, byId(r.employee_id)?.full_name, ATT_STATUS[r.status].label, clock(r.clock_in), clock(r.clock_out), hoursBetween(r.clock_in, r.clock_out)?.toFixed(2), r.notes])))}><Download className="h-4 w-4" /> Export</button>
-      </div>
-      {error && <ErrorState message={error} onRetry={load} />}
-      {!rows && !error && <LoadingState />}
-      {rows && rows.length === 0 && <EmptyState title="No attendance recorded in these dates">Clock staff in and out on the Today board.</EmptyState>}
-      {rows && rows.length > 0 && (
-        <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {totals.map(([id, t]) => (
-              <div key={id} className="card p-3"><div className="font-bold text-espresso">{empName(byId(id))}</div><div className="text-sm text-roast">{t.hours.toFixed(1)} h clocked · {t.days} day{t.days === 1 ? '' : 's'}</div><div className="text-xs text-sepia">{t.late} late · {t.absent} absent</div></div>
-            ))}
-          </div>
-          <div className="card overflow-x-auto p-0">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead><tr className="border-b border-latte text-left text-xs uppercase text-sepia"><th className="p-3">Date</th><th className="p-3">Staff</th><th className="p-3">Status</th><th className="p-3">In</th><th className="p-3">Out</th><th className="p-3 text-right">Hours</th></tr></thead>
-              <tbody>{rows.map((r) => {
-                const h = hoursBetween(r.clock_in, r.clock_out)
-                return (
-                  <tr key={r.id} className="border-b border-latte/60">
-                    <td className="p-3">{fmtDay(r.work_date)}</td><td className="p-3 font-bold">{empName(byId(r.employee_id))}</td>
-                    <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${ATT_STATUS[r.status as AttStatus].cls}`}>{ATT_STATUS[r.status as AttStatus].label}</span></td>
-                    <td className="p-3">{clock(r.clock_in)}</td><td className="p-3">{r.clock_in && !r.clock_out ? <span className="text-xs text-alert">not clocked out</span> : clock(r.clock_out)}</td>
-                    <td className="p-3 text-right tabular-nums">{h === null ? '–' : h.toFixed(2)}</td>
-                  </tr>
-                )
-              })}</tbody>
-            </table>
-          </div>
-        </>
-      )}
     </div>
   )
 }

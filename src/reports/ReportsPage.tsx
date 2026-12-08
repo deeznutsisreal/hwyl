@@ -132,11 +132,11 @@ function ReportView({ def }: { def: ReportDef }) {
       {!error && !data && <LoadingState label="Preparing the report…" />}
       {data && (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 print:grid-cols-5">
+          <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 print:grid-cols-5">
             {data.stats.map((s) => (
               <div key={s.label} className="card min-w-0 p-3">
                 <div className="text-[11px] font-bold uppercase tracking-wide text-sepia">{s.label}</div>
-                <div className={`truncate font-display text-xl ${s.value === null ? 'text-sepia !text-base' : typeof s.value === 'number' && s.value < 0 ? 'text-alert' : 'text-espresso'}`} title={fmt(s.value, { kind: s.kind, empty: 'Not enough data' })}>
+                <div className={`break-words font-display text-xl leading-tight ${s.value === null ? 'text-sepia !text-base' : typeof s.value === 'number' && s.value < 0 ? 'text-alert' : 'text-espresso'}`} title={fmt(s.value, { kind: s.kind, empty: 'Not enough data' })}>
                   {fmt(s.value, { kind: s.kind, empty: 'Not enough data' })}
                 </div>
                 {s.note && <div className="text-[11px] text-sepia">{s.note}</div>}

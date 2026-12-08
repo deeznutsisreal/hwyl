@@ -13,7 +13,7 @@ function Cell({ label, value, sub, help, tone = 'text-espresso', change, estimat
   return (
     <div className="min-w-0 rounded-xl bg-white/70 p-3" title={help}>
       <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-sepia">{label}<Info className="h-3 w-3 opacity-60" aria-label={help} /></div>
-      <div className={`mt-0.5 truncate font-display text-xl ${tone}`} title={value}>{value}</div>
+      <div className={`mt-0.5 break-words font-display text-xl leading-tight ${tone}`} title={value}>{value}</div>
       <div className="flex flex-wrap gap-x-2 text-[11px] leading-snug text-sepia">
         {estimated && <span className="rounded bg-amber/20 px-1 font-bold text-roast">estimated</span>}
         {sub && <span>{sub}</span>}
@@ -40,7 +40,7 @@ export default function ProfitCard({ range, compare, title = 'Profit for this pe
         <h3 className="font-display text-lg text-maroon">{title}</h3>
         <Link to="/overview" className="text-xs font-bold text-sepia hover:text-maroon">Full picture with Ramon →</Link>
       </div>
-      <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+      <div className="mt-2 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
         <Cell label="Net sales" value={formatPeso(f.sales.net_sales)} help="Gross sales − discounts − refunds (Loyverse)" change={pctChange(f.sales.net_sales, c?.sales.net_sales)} />
         <Cell label="Cost of goods" value={f.cogs.amount === null ? nd : formatPeso(f.cogs.amount)} sub={cogsMsg} help="Cost of the items sold, recorded by Loyverse at the time of each sale" />
         <Cell label="Gross profit" value={f.profit.gross_profit === null ? nd : formatPeso(f.profit.gross_profit)} estimated={f.profit.estimated && f.profit.gross_profit !== null} sub={f.profit.gross_margin_pct !== null ? `${f.profit.gross_margin_pct}% margin` : undefined}

@@ -44,8 +44,18 @@ function Clock() {
   )
 }
 
-function Stat({ label, value, hint, tone = 'default' }: { label: string; value: string; hint?: string; tone?: 'default' | 'muted' | 'good' | 'bad' }) {
+function Stat({ label, value, hint, tone = 'default', compact = false }: { label: string; value: string; hint?: string; tone?: 'default' | 'muted' | 'good' | 'bad'; compact?: boolean }) {
   const color = { default: 'text-cream', muted: 'text-latte/70', good: 'text-[#b9cf8f]', bad: 'text-[#f0a48f]' }[tone]
+  if (compact) {
+    // Phones: three equal boxes that always fit; labels wrap, big amounts drop the centavos
+    const v = value.length > 10 ? value.replace(/\.\d{2}$/, '') : value
+    return (
+      <div className="min-w-0 rounded-xl bg-white/5 px-2 py-1.5" title={hint ?? `${label}: ${value}`}>
+        <div className="text-[9.5px] font-bold uppercase leading-tight tracking-wide text-latte/60">{label}</div>
+        <div className={`text-[13px] font-extrabold leading-tight [overflow-wrap:anywhere] ${color}`}>{v}</div>
+      </div>
+    )
+  }
   return (
     <div className="min-w-0 shrink-0 rounded-xl bg-white/5 px-3 py-1.5" title={hint}>
       <div className="whitespace-nowrap text-[10px] font-bold uppercase tracking-wider text-latte/60">{label}</div>
@@ -106,10 +116,10 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
         </div>
       </div>
       {/* Mobile: the same figures in a compact strip */}
-      <div className="flex gap-2 overflow-x-auto px-3 pb-2 md:hidden">
-        <Stat label="Sales today" value={salesValue} tone={stats.sales?.kind === 'value' ? 'default' : 'muted'} />
-        <Stat label="Expenses today" value={expensesValue} tone={stats.expensesToday?.count ? 'default' : 'muted'} />
-        <Stat label="Profit (month)" value={profitValue} tone={profitTone} hint={pm?.reason} />
+      <div className="grid grid-cols-3 gap-1.5 px-3 pb-2 md:hidden">
+        <Stat compact label="Sales today" value={salesValue} tone={stats.sales?.kind === 'value' ? 'default' : 'muted'} />
+        <Stat compact label="Expenses today" value={expensesValue} tone={stats.expensesToday?.count ? 'default' : 'muted'} />
+        <Stat compact label="Profit (month)" value={profitValue} tone={profitTone} hint={pm?.reason} />
       </div>
       {stats.error && <div className="bg-alert/80 px-4 py-1 text-xs text-white">Couldn't refresh the top bar: {stats.error}</div>}
     </header>

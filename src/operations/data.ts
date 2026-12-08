@@ -7,9 +7,13 @@ import { useBusiness } from '../business/BusinessProvider'
 export interface Employee {
   id: string; full_name: string; nickname: string | null; position: string | null; phone: string | null; email: string | null
   hire_date: string | null; employment_status: 'active' | 'inactive' | 'terminated'; notes: string | null
+  user_id?: string | null; login_email?: string | null
 }
 export interface Shift { id: string; employee_id: string; shift_date: string; start_time: string; end_time: string; position: string | null; notes: string | null }
-export interface Attendance { id: string; employee_id: string; schedule_id: string | null; work_date: string; clock_in: string | null; clock_out: string | null; status: AttStatus; notes: string | null }
+export interface Attendance {
+  id: string; employee_id: string; schedule_id: string | null; work_date: string; clock_in: string | null; clock_out: string | null; status: AttStatus; notes: string | null
+  clock_in_source?: 'staff_app' | 'manager' | null; clock_out_source?: 'staff_app' | 'manager' | null; clock_in_ip?: string | null; clock_out_ip?: string | null
+}
 export type AttStatus = 'present' | 'late' | 'absent' | 'on_leave' | 'half_day' | 'day_off'
 export type ChecklistType = 'opening' | 'closing' | 'cleaning' | 'custom'
 export interface OpTask { id: string; task_date: string; template_item_id: string | null; checklist_type: ChecklistType; title: string; description: string | null; assigned_to: string | null; status: 'pending' | 'done' | 'skipped'; completed_at: string | null; notes: string | null }

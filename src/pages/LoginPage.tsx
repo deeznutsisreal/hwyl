@@ -5,7 +5,7 @@ import { anonKeyHint, supabase, supabaseHost, supabaseLooksRight } from '../lib/
 import { errorMessage } from '../lib/format'
 import { Spinner } from '../components/States'
 
-export default function LoginPage() {
+export default function LoginPage({ staff = false }: { staff?: boolean }) {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -60,11 +60,12 @@ export default function LoginPage() {
             <Coffee className="h-8 w-8 text-cream" />
           </div>
           <h1 className="font-display text-3xl">HWYL</h1>
-          <p className="text-sm text-latte/80">Life &amp; Business Simulator</p>
+          <p className="text-sm text-latte/80">{staff ? 'Staff attendance' : <>Life &amp; Business Simulator</>}</p>
         </div>
 
         <form onSubmit={handleSubmit} className="card space-y-4 p-6">
-          <h2 className="font-display text-xl text-maroon">{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h2>
+          <h2 className="font-display text-xl text-maroon">{staff ? 'Sign in to clock in or out' : mode === 'signin' ? 'Welcome back' : 'Create your account'}</h2>
+          {staff && <p className="text-sm text-sepia">Use the email and password the owner gave you.</p>}
 
           {mode === 'signup' && (
             <div>
@@ -98,7 +99,7 @@ export default function LoginPage() {
             {mode === 'signin' ? 'Sign in' : 'Create account'}
           </button>
 
-          <button
+          {!staff && <button
             type="button"
             className="w-full text-center text-xs font-bold text-sepia underline-offset-2 hover:underline"
             onClick={() => {
@@ -107,7 +108,7 @@ export default function LoginPage() {
             }}
           >
             {mode === 'signin' ? 'First time here? Create the owner account' : 'Already have an account? Sign in'}
-          </button>
+          </button>}
         </form>
 
         {/* Connection details: helps spot a wrong Supabase address. Nothing secret is shown. */}
