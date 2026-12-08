@@ -6,13 +6,13 @@ A Sims-inspired café world for **HWYL Community Cafe**: click a character to op
 
 ---
 
-## Where we are: Phase 1 of 7 — Foundation
+## Where we are: Phase 2 of 7 — The Virtual Café
 
 | Phase | What gets built | Status |
 |---|---|---|
-| **1** | Project, login, full database + security, app shell, top bar, settings | **← you are here** |
-| 2 | The playable 2.5D café scene with the six animated characters | next |
-| 3 | Accountant: expenses, receipts, CSV import/export | |
+| 1 | Project, login, full database + security, app shell, top bar, settings | ✅ done |
+| **2** | The playable 2.5D café scene with the six animated characters | **← you are here** |
+| 3 | Accountant: expenses, receipts, CSV import/export | next |
 | 4 | Personal Assistant: tasks with midnight carryover, goals, habits, reminders | |
 | 5 | Loyverse connection + Sales Manager dashboard | needs your Loyverse token |
 | 6 | General Manager (profit & cash flow), Inventory, Operations | |
@@ -22,13 +22,45 @@ See `docs/ARCHITECTURE.md` for how everything fits together.
 
 ---
 
+# Phase 2 update — step by step (about 10 minutes)
+
+Phase 2 adds the playable café, customizable characters and a logo upload. You already did the Phase 1 setup, so this is just an update.
+
+## 1. Run one new SQL file in Supabase
+
+Supabase → **SQL Editor** → **New query** → paste all of `supabase/migrations/0009_branding.sql` → **Run**. You should see "Success". (It's safe to run again if you're unsure.)
+
+## 2. Upload the new code to GitHub
+
+1. Unzip `hwyl-phase-2.zip`.
+2. On GitHub, open your **hwyl** repository → **Add file → Upload files**.
+3. Open the unzipped `hwyl` folder, select **everything inside it**, and drag it onto the page. GitHub replaces files that changed and adds the new ones.
+4. Commit message: `Phase 2: virtual café`. Click **Commit changes**.
+5. Vercel rebuilds automatically. In Vercel → **Deployments**, wait about a minute until the newest one says **Ready**.
+
+## 3. Check it works
+
+- **Home page:** a cutaway café with a kitchen, coffee station, cashier counter, indoor and outdoor dining, the manager's office and your personal corner.
+- **Your team in the café:** Tess (kitchen), Jun (coffee station), Bea (behind the counter), Lito (office), Ramon (dining room), Mika (personal corner). They breathe and blink.
+- **Hover** over a person for their card. **Click** a person, or objects like the cash register, espresso machine, fridge, desk or reading chair, to open that dashboard. **Click a room's floor** to pin its info card.
+- **Status bubbles** come from your real data. Right now Bea shows **!** because Loyverse isn't connected, and Lito and Ramon show **…** because there's no data yet.
+- **Time of day** follows Manila time: morning, daytime, golden hour and night (lamps and string lights glow). Preview night by adding `?hour=21` to the end of your site's address.
+- **Phones:** the café shrinks to fit and a "Your team" list appears below it.
+- **Settings → Your café team:** rename anyone and change skin tone, hair colour, hairstyle and outfit with a live preview. Save, then go back to the café.
+- **Settings → Business profile → Upload logo:** your logo appears in the top bar.
+- **Settings → System check:** all green except Loyverse ("Not connected yet").
+
+If **Logo storage** shows a red ✗, step 1 wasn't run.
+
+---
+
 # Phase 1 setup — step by step
 
 You'll do four things: **(A)** put the code on GitHub, **(B)** set up the database in Supabase, **(C)** deploy on Vercel, **(D)** create your account and check it works. No software needs to be installed on your computer. Allow about 30 minutes.
 
 ## A. Put the code on GitHub
 
-1. Unzip `hwyl-phase-1.zip` on your computer. You'll get a folder called `hwyl`.
+1. Unzip the project zip on your computer. You'll get a folder called `hwyl`.
 2. Go to **github.com → the "+" (top right) → New repository**.
    - Name: `hwyl-simulator`
    - Choose **Private**
@@ -44,7 +76,7 @@ You'll do four things: **(A)** put the code on GitHub, **(B)** set up the databa
 
 ## B. Set up the database in Supabase
 
-The database is created by running 7 SQL files, **in order**, one at a time.
+The database is created by running the SQL files, **in order**, one at a time.
 
 1. Open your project at **supabase.com/dashboard**.
 2. Left menu → **SQL Editor** → **New query** (the "+" button).
@@ -62,6 +94,8 @@ The database is created by running 7 SQL files, **in order**, one at a time.
    | 5 | `0005_operations.sql` | employees, schedules, attendance, checklists, incidents |
    | 6 | `0006_personal.sql` | tasks & carryover, goals, reminders, habits, notifications |
    | 7 | `0007_bootstrap.sql` | the first-login setup that creates HWYL Community Cafe |
+   | 8 | `0008_grants.sql` | lets signed-in users reach the tables (security rules still apply) |
+   | 9 | `0009_branding.sql` | logo storage (Phase 2) |
 
    Supabase may show a warning like *"This query has destructive operations"* or *"…contains statements that may affect RLS"*. That's expected — click **Run this query**.
 
@@ -108,7 +142,7 @@ The database is created by running 7 SQL files, **in order**, one at a time.
 ✅ **What you should see:**
 - The café home page with your six team members: Bea, Lito, Ramon, Tess, Jun and Mika.
 - The top bar showing the Manila date and time, Open/Closed, **Today's sales: Not connected**, **Today's expenses: None recorded**, **Profit status: Not enough data**. These are honest: there's no sales or expense data yet.
-- A **Foundation check** panel: three green ticks (business loaded, 16 expense categories, 3 checklists) and Loyverse marked "Not connected yet".
+- **Settings → System check:** green ticks (business loaded, 16 expense categories, 3 checklists, logo storage) and Loyverse marked "Not connected yet".
 - **Settings** lets you change the business name, address, operating hours and character names. Change something, click Save, refresh the page — it should still be there. That proves the website is saving to your database.
 
 ## E. Lock the door (important)
@@ -126,7 +160,8 @@ You can still sign in. If you add staff accounts later, you'll invite them from 
 | What you see | What it means | What to do |
 |---|---|---|
 | "Almost there: connect Supabase" | Vercel doesn't have the two environment variables. | Vercel → Project → Settings → Environment Variables. Add both exactly as named, then **Deployments → ⋯ → Redeploy**. |
-| "The database isn't set up yet" after signing in | One of the SQL files wasn't run (usually 0007). | Run any missing files in order. Running a file twice gives an "already exists" error — that's harmless, it means it was already done. |
+| "The database isn't set up yet" after signing in | One of the SQL files wasn't run (usually 0007). |
+| "permission denied for table …" | File 0008 wasn't run. | Run `0008_grants.sql`. | Run any missing files in order. Running a file twice gives an "already exists" error — that's harmless, it means it was already done. |
 | `relation "public.businesses" does not exist` when running a SQL file | Files were run out of order. | Run them in order, starting from the first one that failed. |
 | Confirmation email link opens `localhost` | Site URL not set. | Do step C6, then sign up again or use "Resend" in Supabase → Authentication → Users. |
 | "Wrong email or password" | Typo, or email not confirmed yet. | Check your inbox (and spam) for the confirmation email. |

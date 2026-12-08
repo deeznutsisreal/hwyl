@@ -54,3 +54,26 @@ body {
 @utility label {
   @apply block text-xs font-bold uppercase tracking-wide text-sepia mb-1;
 }
+
+/* ---------- Café scene animations ---------- */
+@keyframes hwyl-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.6px); } }
+@keyframes hwyl-sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(7deg); } }
+@keyframes hwyl-blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes hwyl-steam { 0% { transform: translateY(0); opacity: 0; } 30% { opacity: 0.7; } 100% { transform: translateY(-16px); opacity: 0; } }
+@keyframes hwyl-pulse { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(2.2); opacity: 0; } }
+@keyframes hwyl-leaf { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+
+.hwyl-bob { animation: hwyl-bob 3.4s ease-in-out infinite; }
+.hwyl-sway { animation: hwyl-sway 4.2s ease-in-out infinite; }
+.hwyl-blink { animation: hwyl-blink 5.5s infinite; transform-box: fill-box; transform-origin: center; }
+.hwyl-steam { animation: hwyl-steam 2.6s ease-out infinite; }
+.hwyl-pulse { animation: hwyl-pulse 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.hwyl-leaf { animation: hwyl-leaf 6s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom center; }
+
+.hwyl-hotspot { cursor: pointer; transition: filter 0.15s ease; }
+.hwyl-hotspot:hover, .hwyl-hotspot:focus-visible { filter: brightness(1.12) drop-shadow(0 0 6px rgba(217, 161, 91, 0.9)); outline: none; }
+.hwyl-zone { cursor: pointer; transition: opacity 0.15s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hwyl-bob, .hwyl-sway, .hwyl-blink, .hwyl-steam, .hwyl-pulse, .hwyl-leaf { animation: none; }
+}

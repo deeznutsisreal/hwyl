@@ -4,7 +4,9 @@ import { ArrowLeft, CheckCircle2, PlugZap, Save } from 'lucide-react'
 import { useBusiness, type OperatingDay } from '../business/BusinessProvider'
 import { supabase } from '../lib/supabase'
 import { errorMessage } from '../lib/format'
-import { CHARACTERS, type CharacterKey } from '../lib/characters'
+import CharacterEditor from '../settings/CharacterEditor'
+import LogoUploader from '../settings/LogoUploader'
+import SystemCheck from '../settings/SystemCheck'
 import { ErrorState, LoadingState, Spinner } from '../components/States'
 
 const DAYS: { key: string; label: string }[] = [
@@ -80,7 +82,7 @@ function BusinessProfile() {
           <label className="label">Timezone</label>
           <input className="input" value="Asia/Manila (PHT, UTC+8)" disabled />
         </div>
-        <div className="md:col-span-2 text-xs text-sepia">Logo upload arrives with the café visuals in Phase 2.</div>
+        <div className="md:col-span-2"><LogoUploader /></div>
         {canEdit && <div className="md:col-span-2"><SaveBar {...s} /></div>}
       </form>
     </Section>
@@ -132,42 +134,6 @@ function OperatingHours() {
               </div>
             )
           })}
-        </div>
-        <SaveBar {...s} />
-      </form>
-    </Section>
-  )
-}
-
-function CharacterNames() {
-  const { business, settings, refresh } = useBusiness()
-  const [names, setNames] = useState<Record<CharacterKey, string>>(() =>
-    Object.fromEntries(CHARACTERS.map((c) => [c.key, settings.characters?.[c.key]?.name ?? c.defaultName])) as Record<CharacterKey, string>,
-  )
-  const s = useSaver()
-
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    s.run(async () => {
-      const next = { ...settings.characters }
-      for (const c of CHARACTERS) next[c.key] = { ...next[c.key], name: names[c.key].trim() || c.defaultName, title: c.title }
-      const { error } = await supabase.from('business_settings').update({ characters: next }).eq('business_id', business.id)
-      if (error) throw error
-      await refresh()
-    })
-  }
-
-  return (
-    <Section title="Character names" description="Rename your café team. Appearance customization comes with the café scene in Phase 2.">
-      <form onSubmit={submit}>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {CHARACTERS.map((c) => (
-            <div key={c.key}>
-              <label className="label" htmlFor={`ch-${c.key}`}>{c.title}</label>
-              <input id={`ch-${c.key}`} className="input" maxLength={24} value={names[c.key]}
-                onChange={(e) => setNames((n) => ({ ...n, [c.key]: e.target.value }))} />
-            </div>
-          ))}
         </div>
         <SaveBar {...s} />
       </form>
@@ -229,8 +195,9 @@ export default function SettingsPage() {
       <h1 className="font-display text-3xl text-espresso">Settings</h1>
       <BusinessProfile />
       <OperatingHours />
-      <CharacterNames />
+      <CharacterEditor />
       <LoyverseStatus />
+      <SystemCheck />
     </div>
   )
 }

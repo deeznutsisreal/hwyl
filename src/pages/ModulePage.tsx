@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, Construction, FileText } from 'lucide-react'
 import { characterByRoute } from '../lib/characters'
 import { useBusiness } from '../business/BusinessProvider'
+import { AvatarBadge } from '../cafe/Avatar'
+import { ROLE_ACCESSORY, resolveAppearance, type Appearance } from '../cafe/appearance'
 
 /**
  * Placeholder for a module that will be built in a later phase.
@@ -20,9 +22,20 @@ export default function ModulePage({ route, title, plan, phase }: { route: strin
       </Link>
 
       <header className="flex items-center gap-4">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-maroon text-cream shadow-[var(--shadow-card)]">
-          <Icon className="h-7 w-7" />
-        </div>
+        {character ? (
+          <div className="flex h-20 w-16 items-end justify-center overflow-hidden rounded-2xl bg-gradient-to-b from-cream to-latte shadow-[var(--shadow-card)]">
+            <AvatarBadge
+              look={resolveAppearance(character.key, settings.characters?.[character.key] as Partial<Appearance> | undefined)}
+              accessory={ROLE_ACCESSORY[character.key]}
+              size={50}
+              animated
+            />
+          </div>
+        ) : (
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-maroon text-cream shadow-[var(--shadow-card)]">
+            <Icon className="h-7 w-7" />
+          </div>
+        )}
         <div>
           {name && <p className="text-xs font-bold uppercase tracking-wide text-sepia">{name} · {character?.title}</p>}
           <h1 className="font-display text-3xl text-espresso">{title ?? character?.title}</h1>

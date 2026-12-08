@@ -73,8 +73,10 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
           <Menu className="h-5 w-5" />
         </button>
         <div className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-maroon">
-            <Coffee className="h-5 w-5 text-cream" />
+          <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-maroon">
+            {business.logo_url
+              ? <img src={business.logo_url} alt="" className="h-full w-full bg-cream object-contain" />
+              : <Coffee className="h-5 w-5 text-cream" />}
           </div>
           <div className="hidden leading-tight sm:block">
             <div className="font-display text-sm text-cream">{business.name}</div>

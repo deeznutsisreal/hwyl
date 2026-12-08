@@ -80,8 +80,20 @@ src/
   auth/                      Supabase session handling
   business/                  loads your business (creates it on first login)
   layout/                    app shell, top bar (live DB figures), navigation
+  cafe/                      the virtual café: isometric drawing kit, avatars,
+                             furniture, the scene, live character status
+  settings/                  character editor, logo upload, system check
   pages/                     café, settings, module pages
   components/                loading / error / empty states
   lib/                       Supabase client, ₱ + Manila formatting, character list
 supabase/migrations/         SQL files, run in order
 ```
+
+## The virtual café (Phase 2)
+
+- Drawn entirely in code as SVG from simple 3D boxes (`cafe/iso.tsx`), so all art is original and stays sharp at any size. No game engine or image files.
+- Objects are drawn back-to-front (painter's algorithm). Long counters get an explicit draw order so people standing behind them are hidden correctly.
+- Characters (`cafe/Avatar.tsx`) are original designs. Skin, hair colour, hairstyle and outfit come from `business_settings.characters`. Each role keeps a signature accessory: badge, glasses, tie, clipboard, apron or tablet.
+- Status bubbles (`cafe/useCharacterStatus.ts`) are live database counts: Loyverse connection and last sync, unpaid expenses, low-stock items, open incidents, pending checklist tasks, due personal tasks and unread notifications. A failed query shows "Couldn't check", never a guess.
+- Lighting follows Manila time. Idle animations are CSS and switch off for people who've set "reduce motion".
+- Every person and object is keyboard-focusable with a text label for screen readers.
