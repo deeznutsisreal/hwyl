@@ -89,3 +89,11 @@ Ensure that drag-to-select works on desktop and that touch-based date range sele
 Do not use fabricated sales data. Display empty states when no transactions exist.
 
 The selected date range must filter all relevant reports on the page, not just the calendar.
+
+## Attendance rules (do not weaken)
+- Staff logins are never business members; they reach only `/staff`, `my_staff_profile()` and `/api/attendance`.
+- Staff clock events go only through `/api/attendance` → `attendance_clock()` (service role). Never expose clock writes to the browser.
+- The client IP comes only from Vercel's edge headers, read in `api/attendance.ts`. Never read an IP from the request body, the client, or an untrusted header. If it's unknown, it's unknown: deny when the restriction is on.
+- Recorded times change only through `correct_attendance()`, with a reason, and are audited in `attendance_edits`. Never add an update path that bypasses it.
+- `SUPABASE_SERVICE_ROLE_KEY` lives only in server environments. Never use a `VITE_` name for it.
+- Store timestamps as timestamptz (UTC); display them in Asia/Manila.

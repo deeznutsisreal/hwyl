@@ -22,6 +22,87 @@ See `docs/ARCHITECTURE.md` for how everything fits together.
 
 ---
 
+# Update: Staff attendance (about 15 minutes)
+
+What's new:
+
+- **Staff clock in and out on their own phones** at `https://YOUR-SITE/staff`. They see only their own attendance, never sales or money.
+- **Optional café-only rule:** staff can clock in or out only while on the café's internet connection.
+- **Owners and managers can correct times.** A reason is required, and every change is kept: old time, new time, who, why, and when.
+- **Better phone layouts** across the app.
+
+## 1. Run the SQL
+
+Supabase → **SQL Editor** → **New query** → paste all of `supabase/migrations/0016_staff_attendance.sql` → **Run**. It's safe to run twice.
+
+It doesn't change existing attendance times. From now on, though, a recorded time can only be changed through **Correct times** (with a reason). Attendance is also now visible to owners and managers only.
+
+## 2. Give the attendance server its key (Vercel)
+
+Clocking in runs on a small server function, `/api/attendance`, that lives in your Vercel project. It needs one secret.
+
+1. In Supabase, open **Project Settings → API Keys** and copy the **`service_role`** key (on the *Legacy API keys* tab) or a **Secret key** (`sb_secret_…`).
+2. In Vercel, open your project → **Settings → Environment Variables** → **Add**:
+   - **Name:** `SUPABASE_SERVICE_ROLE_KEY`, exactly. Do **not** add `VITE_` or `NEXT_PUBLIC_` in front: those prefixes would publish the key to every browser.
+   - **Value:** the key you copied.
+   - **Environments:** Production (add Preview too if you test on preview links).
+   - Tick **Sensitive** if Vercel offers it.
+3. **Redeploy:** Deployments → ⋯ → Redeploy.
+
+This key can do anything in your database, so keep it secret. Never paste it into chat, GitHub, or a `VITE_` variable.
+
+## 3. Upload the code
+
+Upload the contents of the unzipped `hwyl` folder to GitHub as before. It includes a **new `api` folder**: make sure it lands at the top level, next to `src` and `supabase`.
+
+## 4. Check it
+
+1. **Settings → System check** → *Staff attendance (file 0016)* says **Ready**.
+2. **Jun → Staff** → open a person → **Attendance login** → enter a login email and a starting password → **Create login**.
+   - No email is sent; give them the password in person.
+   - Passwords are stored by Supabase Auth in hashed form, never as plain text.
+3. On a phone, open `https://YOUR-SITE/staff`, sign in as that person, and tap **Clock in**. You should see "You're clocked in at …".
+4. **Jun → Attendance** shows the record, with filters for dates and staff. **Correct times** asks for a reason; the change then appears under **Correction history**.
+
+If step 3 says *"Attendance isn't set up on the server yet"*, the Vercel key from step 2 is missing, or you didn't redeploy after adding it.
+
+## 5. (Optional) Café-only attendance
+
+**How it works:**
+
+- Vercel tells the server the public IP address each request came from.
+- Vercel's documentation says it overwrites the `X-Forwarded-For` header and doesn't pass along IPs supplied by the caller, specifically to prevent IP spoofing.
+- So the server uses only Vercel's own address. The browser never sends one, and anything a phone claims is ignored.
+- The server is careful when it can't trust the address. If it isn't running on Vercel, the address is missing or garbled, or Vercel's copies disagree, the IP counts as *unknown*. With the restriction on, staff are then refused and told to use the café Wi-Fi or ask a manager.
+
+**Before you switch it on, check:**
+
+- **You need a fixed (static) public IP from your internet provider.** Many home and fibre plans change IP from time to time, or share one IP among many customers (called CGNAT). With a changing IP, staff get refused whenever it changes. With a shared IP, people outside the café but on the same provider could pass the check. Ask your provider for a **static public IP** (usually a business plan).
+- **Don't put another proxy in front of Vercel**, such as Cloudflare's orange-cloud proxy, a reverse proxy, or a load balancer. Every request would then appear to come from the proxy, and staff would be refused. Supporting that needs Vercel's paid *Trusted Proxy* feature, which HWYL doesn't use.
+- **Staff must be on the café Wi-Fi**, not mobile data or a VPN.
+- **If your provider uses IPv6**, phones may connect with an IPv6 address. Use *Detect* (below) on a staff phone too, and add both addresses if they differ.
+
+**Steps (at the café, on the café Wi-Fi):**
+
+1. **Jun → Attendance → Café-only attendance → Detect this device's network.** The server shows the public IP it sees.
+2. Click **Add it**, or type the address. You can also enter a range like `203.0.113.0/28` if your provider gave you a block. Private addresses (`192.168…`, `10…`) are refused because they never match, and so are very wide ranges.
+3. Switch the restriction **on**.
+4. Test it: on a phone using mobile data, **Clock in** should be refused with a helpful message. On the café Wi-Fi it should work.
+
+**Who it applies to:** staff clocking in on their own phones, and nothing else. Owners and managers are never restricted, Jun's Today board **In/Out** buttons still work from anywhere, and no other part of HWYL is affected. If the café's IP changes and staff get stuck, switch the restriction off, or add the new address.
+
+There's no IP to configure in code, and none is hard-coded: the list lives in your database and is managed on that screen.
+
+### Good to know
+
+- **Double taps and bad connections are safe.** Each tap carries a one-time code, so a retry never records twice. A second clock-in, or a clock-out with no open shift, is refused by the database.
+- **Times** are saved in UTC on the server and always shown in Philippine time.
+- **One record per person per day.** After clocking out, a second clock-in on the same day is refused; a manager can add or correct it.
+- **Removing a login** (Jun → Staff → person → *Remove login…*) deletes that sign-in but keeps their attendance history.
+- **Local testing:** `npm run dev` doesn't run `/api`, so clock-in shows "server isn't available here". Use the deployed site, or `vercel dev`.
+
+---
+
 # Phase 7 update: Reports, notification settings and polish (about 5 minutes)
 
 ## 1. Run the Phase 7 SQL
@@ -302,6 +383,7 @@ The database is created by running the SQL files, **in order**, one at a time.
    | 13 | `0013_loyverse_schedule.sql` | 15-minute Loyverse sync (Phase 5, after deploying the function) |
    | 14 | `0014_finance_inventory_operations.sql` | profit engine, stock purchases & counts, recipes usage, daily operations board (Phase 6) |
    | 15 | `0015_reports_notifications.sql` | notification switches, weekly unpaid-bill alert, product report (Phase 7) |
+   | 16 | `0016_staff_attendance.sql` | staff logins, clock in/out, café-network setting, audited corrections |
 
    Supabase may show a warning like *"This query has destructive operations"* or *"…contains statements that may affect RLS"*. That's expected — click **Run this query**.
 

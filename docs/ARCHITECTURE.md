@@ -95,6 +95,8 @@ src/
   components/                states, modals, DateRangeCalendar, PeriodPicker, CharacterHeader
   lib/                       Supabase client, ₱ + Manila formatting, character list
 supabase/migrations/         SQL files, run in order
+api/
+  attendance.ts              Vercel Function: staff clock in/out with the trusted client IP; staff login admin
 supabase/functions/
   loyverse-sync/index.ts     the server-side Loyverse sync (Edge Function)
 ```
@@ -223,3 +225,42 @@ The range it sets is the single source for every report on Bea's page, and so is
 - **Printing:** a print stylesheet hides the app shell, and each report adds a header (business, period, time generated in Manila time, currency). The browser's *Save as PDF* makes the PDF, so no PDF library is needed.
 - **Notification preferences** are enforced in the database. A `BEFORE INSERT` trigger on `notification_logs` drops alerts whose type is switched off in `business_settings.notification_preferences`. This covers every producer: the low-stock trigger, the Loyverse Edge Function, reminders and the unpaid-bill job.
 - **Unpaid bills:** `notify_unpaid_expenses()` runs from pg_cron every Monday at 09:07 Manila (`hwyl-unpaid-bills`). It sends one alert per owner or manager per ISO week, deduplicated with `dedupe_key`.
+
+## Staff attendance
+
+- **Who sees what:**
+  - Staff logins are `auth.users` linked one-to-one to `employees.user_id`, through a unique index.
+  - They are **not** `business_members`, so every existing RLS policy keeps them away from business data.
+  - `my_app_role()` routes them to `/staff`. `my_staff_profile()` is their only read path (their own record only).
+  - A trigger on `businesses` stops a staff login from creating its own business through `bootstrap_business()`.
+- **Clock events are server-only:**
+  - The browser calls `/api/attendance`, a Vercel Function, with the user's access token.
+  - The function verifies the token with Supabase Auth, then calls `attendance_clock(p_user, p_action, p_ip, p_request_id)` with the service-role key.
+  - That SQL function is revoked from `anon` and `authenticated`, so the network check can't be bypassed.
+  - It locks the employee row and enforces:
+    - one open shift, also backed by a partial unique index
+    - no clock-out without an open shift
+    - at least 1 minute and at most 24 hours per shift
+    - one record per day
+  - It deduplicates retries with `attendance_requests(request_id)`.
+- **Trusted IP:**
+  - `trustedClientIp()` accepts `x-forwarded-for` only when `VERCEL=1` and `x-vercel-id` is present.
+  - The header must hold a single valid IP and agree with `x-vercel-forwarded-for`.
+  - Anything else gives `null` (unknown), and the SQL denies the action when the restriction is on.
+  - Request bodies never carry an IP.
+- **Allowlist:**
+  - `attendance_settings.allowed_networks` is `cidr[]`. Postgres validates the syntax, and a trigger refuses private, loopback and CGNAT ranges, plus anything wider than /16 (IPv4) or /32 (IPv6).
+  - The CHECK constraint requires at least one network while the restriction is on.
+  - Only managers can read or write it; staff learn only `restricted: true/false`.
+- **Corrections:**
+  - A BEFORE UPDATE/DELETE trigger refuses any change to an already-recorded time unless the transaction-local setting `hwyl.attendance_edit_reason` is set. Only `correct_attendance()` sets it, after `is_business_manager()` and input validation.
+  - An AFTER trigger writes `attendance_edits`: old and new times, editor (`auth.uid()`), reason, and timestamp.
+  - `attendance_edits` has no write policies for users, so it is append-only from the app. Managers read it through `attendance_edit_history()`, which adds the editor's name.
+  - Filling an empty time is not a correction, so normal clock-out and Jun's board are unaffected.
+- **Staff logins** are managed by `/api/attendance` with the Auth admin API: create (email confirmed, no email sent), reset password, and remove (unlink, then delete the auth user).
+  - The server checks permission with `staff_login_context(p_employee, p_actor)`, which requires owner or manager.
+  - If linking fails, the newly created auth user is deleted again.
+- **Tests:**
+  - `sqltest/test_attendance.sql`: 64 database checks.
+  - `fntest/attendance.test.mts`: 34 checks of the function against the real SQL.
+  - `e2e/run8.py`: browser test, with a simulated Vercel edge.
