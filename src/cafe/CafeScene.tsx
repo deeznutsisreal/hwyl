@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, X } from 'lucide-react'
 import { FloorQuad, Prism, iso, pts, sortByDepth, type SceneItem } from './iso'
@@ -9,6 +9,7 @@ import {
 } from './furniture'
 import type { CharacterKey } from '../lib/characters'
 import type { CharacterStatus } from './useCharacterStatus'
+import { NODES, ROUTINES, useWanderers, type WalkerPose } from './walking'
 
 // ------------------------------------------------------------------ setup
 
@@ -24,16 +25,6 @@ export interface SceneCharacter {
   route: string
   look: Appearance
   status?: CharacterStatus
-}
-
-/** Where each character stands (grid units). */
-const SPOTS: Record<CharacterKey, { x: number; y: number }> = {
-  inventory: { x: 2.35, y: 3.5 },
-  operations: { x: 9.05, y: 1.7 },
-  sales: { x: 7.35, y: 2.35 },
-  accountant: { x: 1.55, y: 6.1 },
-  gm: { x: 6.55, y: 7.35 },
-  assistant: { x: 2.45, y: 9.35 },
 }
 
 interface Zone {
@@ -155,21 +146,37 @@ export default function CafeScene({ characters, businessName, isOpen, onOpen }: 
   const [hovered, setHoveredNow] = useState<CharacterKey | null>(null)
   const hideTimer = useRef<number | undefined>(undefined)
   // Small delay before hiding, so the mouse can travel from a character to its panel
-  const setHovered = (k: CharacterKey | null) => {
+  const setHovered = useCallback((k: CharacterKey | null) => {
     window.clearTimeout(hideTimer.current)
     if (k) setHoveredNow(k)
     else hideTimer.current = window.setTimeout(() => setHoveredNow(null), 220)
-  }
+  }, [])
   const [hoveredZone, setHoveredZone] = useState<string | null>(null)
   const [pinned, setPinned] = useState<{ character: CharacterKey; zone?: Zone } | null>(null)
   const [showLabels, setShowLabels] = useState(true)
 
   const byKey = useMemo(() => Object.fromEntries(characters.map((c) => [c.key, c])) as Record<CharacterKey, SceneCharacter>, [characters])
-  const open = (k: CharacterKey) => byKey[k] && onOpen(byKey[k].route)
-  const hover = (k: CharacterKey) => (on: boolean) => setHovered(on ? k : null)
+  const byKeyRef = useRef(byKey)
+  byKeyRef.current = byKey
+  const onOpenRef = useRef(onOpen)
+  onOpenRef.current = onOpen
+  const open = useCallback((k: CharacterKey) => {
+    const c = byKeyRef.current[k]
+    if (c) onOpenRef.current(c.route)
+  }, [])
+  const hover = useCallback((k: CharacterKey) => (on: boolean) => setHovered(on ? k : null), [setHovered])
+
+  // Walking: whoever is hovered or selected stops and waits
+  const keys = useMemo(() => characters.map((c) => c.key), [characters])
+  const paused = useMemo(() => new Set<CharacterKey>([hovered, pinned?.character].filter(Boolean) as CharacterKey[]), [hovered, pinned])
+  const { poses } = useWanderers(keys, paused)
+  const poseOf = (k: CharacterKey): WalkerPose => {
+    const [x, y] = NODES[ROUTINES[k].home]
+    return poses[k] ?? { x, y, walking: false, facing: 'front', flip: false }
+  }
 
   // ---------------- static layers (floor, walls) ----------------
-  const floor = (
+  const floor = useMemo(() => (
     <g>
       {/* diorama base */}
       <Prism x={0} y={0} z={-0.45} w={14} d={11} h={0.45} color="#3b2a22" left="#4a2f24" right="#2f1d16" />
@@ -195,7 +202,7 @@ export default function CafeScene({ characters, businessName, isOpen, onOpen }: 
       {/* entrance mat */}
       <FloorQuad x={9.3} y={8.1} w={0.65} d={0.8} fill={MAROON} opacity={0.9} />
     </g>
-  )
+  ), [])
 
   const zoneLayer = (
     <g>
@@ -216,7 +223,7 @@ export default function CafeScene({ characters, businessName, isOpen, onOpen }: 
     </g>
   )
 
-  const walls = (
+  const walls = useMemo(() => (
     <g>
       {/* back wall (along x, at y = 0) */}
       <Prism x={-0.2} y={-0.2} w={10.2} d={0.2} h={WALL_H} color="#efe3cc" left="#efe3cc" right="#cdbb9c" top="#5a1f22" />
@@ -247,9 +254,10 @@ export default function CafeScene({ characters, businessName, isOpen, onOpen }: 
       <BackWallText u={3.62} z={2.38} size={21}>HWYL</BackWallText>
       <BackWallText u={3.6} z={2.0} size={6.3} fill="#d9a15b" family="Nunito, sans-serif" weight={800}>COMMUNITY CAFE</BackWallText>
     </g>
-  )
+  ), [sky])
 
   // ---------------- furniture and characters, sorted by depth ----------------
+  const staticItems = useMemo(() => {
   const items: SceneItem[] = []
   const add = (key: string, depth: number, node: ReactNode) => items.push({ key, depth, node })
 
@@ -358,7 +366,7 @@ export default function CafeScene({ characters, businessName, isOpen, onOpen }: 
       {[0.45, 0.9].map((zz) => <polyline key={zz} points={pts([iso(0.65, 6.7, zz), iso(0.65, 7.3, zz)])} stroke="#59636a" strokeWidth="1.2" />)}
     </g>
   ))
-  add('o-plant', 11.0, <Plant x={3.3} y={7.35} scale={0.9} />)
+  add('o-plant', 4.7, <Plant x={0.12} y={4.15} scale={0.9} />)
   // Glass partition on the office's right side (door gap y 6.9–7.7)
   ;[[4, 5], [5, 6], [6, 6.9], [7.7, 8]].forEach(([a, b]) => add(`o-glass-${a}`, 4 + (a + b) / 2 + 0.2, <GlassPanel axis="x" at={4} from={a} to={b} h={2.4} />))
 
@@ -413,7 +421,7 @@ export default function CafeScene({ characters, businessName, isOpen, onOpen }: 
     add(`t-lamp-${i}`, tx + ty + 1.0, <PendantLamp x={tx + 0.45} y={ty + 0.45} night={night} />)
   })
   add('d-plant-1', 15.0, <Plant x={4.3} y={10.4} scale={1.2} />)
-  add('d-plant-2', 13.6, <Plant x={9.4} y={4.25} />)
+  add('d-plant-2', 20.2, <Plant x={9.5} y={10.45} />)
 
   // Glass front wall between indoor and outdoor (door gap y 8–9)
   ;[0, 1, 2, 3, 4, 5, 6, 7, 9, 10].forEach((a) => add(`g-${a}`, 10 + a + 0.7, <GlassPanel axis="x" at={10} from={a} to={a + 1} />))
@@ -483,19 +491,26 @@ export default function CafeScene({ characters, businessName, isOpen, onOpen }: 
   )
   add('strings', 31, strings)
 
-  // Characters
+  return items
+  }, [night, isOpen, open, hover])
+
+  const items: SceneItem[] = [...staticItems]
+  const add = (key: string, depth: number, node: ReactNode) => items.push({ key, depth, node })
+
+  // Characters (positions change as they walk)
   for (const c of characters) {
-    const spot = SPOTS[c.key]
-    const [sx, sy] = iso(spot.x, spot.y)
+    const pose = poseOf(c.key)
+    const [sx, sy] = iso(pose.x, pose.y)
     const st = c.status
     const attention = st && (st.level === 'alert' || st.level === 'warning')
     const active = hovered === c.key || pinned?.character === c.key
-    add(`ch-${c.key}`, spot.x + spot.y + 0.3, (
+    add(`ch-${c.key}`, pose.x + pose.y + 0.3, (
       <g transform={`translate(${sx} ${sy})`}>
         <Hotspot label={`${c.name}, ${c.title}. Open dashboard.`} onActivate={() => open(c.key)} onHover={hover(c.key)}>
           <rect x="-18" y="-78" width="36" height="86" fill="transparent" />
           {active && <ellipse cx="0" cy="0" rx="20" ry="8" fill="none" stroke="#d9a15b" strokeWidth="2.5" />}
-          <AvatarFigure look={c.look} accessory={ROLE_ACCESSORY[c.key]} delay={(spot.x * 0.37) % 2} />
+          <AvatarFigure look={c.look} accessory={ROLE_ACCESSORY[c.key]} delay={(NODES[ROUTINES[c.key].home][0] * 0.37) % 2}
+            walking={pose.walking} facing={pose.facing} flip={pose.flip} />
           {/* status bubble */}
           {st && st.level !== 'ok' && (
             <g transform="translate(0 -88)">
@@ -522,7 +537,8 @@ export default function CafeScene({ characters, businessName, isOpen, onOpen }: 
   const panelZone = !hovered ? pinned?.zone : undefined
   let panelPos: { left: number; top: number } | null = null
   if (activeKey) {
-    const [sx, sy] = iso(SPOTS[activeKey].x, SPOTS[activeKey].y)
+    const ap = poseOf(activeKey)
+    const [sx, sy] = iso(ap.x, ap.y)
     panelPos = { left: ((sx - VIEW.x) / VIEW.w) * 100, top: ((sy - 100 - VIEW.y) / VIEW.h) * 100 }
   }
   const hz = ZONES.find((z) => z.id === hoveredZone)
@@ -560,7 +576,8 @@ export default function CafeScene({ characters, businessName, isOpen, onOpen }: 
 
         {/* name tags on top, so furniture never hides them */}
         {characters.map((c) => {
-          const [nx, ny] = iso(SPOTS[c.key].x, SPOTS[c.key].y)
+          const tag = poseOf(c.key)
+          const [nx, ny] = iso(tag.x, tag.y)
           return (
             <g key={`tag-${c.key}`} transform={`translate(${nx} ${ny + 15})`} pointerEvents="none">
               <rect x={-(c.name.length * 3.4 + 8)} y="-7" width={c.name.length * 6.8 + 16} height="14" rx="7" fill="#2a1612" opacity="0.78" />

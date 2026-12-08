@@ -5,12 +5,16 @@ import type { Accessory, Appearance } from './appearance'
  * An original café character, drawn with simple shapes.
  * Local coordinates: feet at (0,0), top of head around y = -68.
  */
-export function AvatarFigure({ look, accessory, animated = true, delay = 0 }: {
+export function AvatarFigure({ look, accessory, animated = true, delay = 0, walking = false, facing = 'front', flip = false }: {
   look: Appearance
   accessory: Accessory
   animated?: boolean
   delay?: number
+  walking?: boolean
+  facing?: 'front' | 'back'
+  flip?: boolean
 }) {
+  const back = facing === 'back'
   const { skin, hair, outfit, hairStyle } = look
   const outfitDark = shade(outfit, -0.25)
   const pants = '#2b2220'
@@ -20,38 +24,45 @@ export function AvatarFigure({ look, accessory, animated = true, delay = 0 }: {
   return (
     <g>
       <ellipse cx="0" cy="0" rx="14" ry="5" fill="#000" opacity="0.18" />
-      <g className={anim('hwyl-bob')} style={style}>
-        {/* legs + shoes */}
-        <rect x="-6.5" y="-23" width="5.5" height="21" rx="2" fill={pants} />
-        <rect x="1" y="-23" width="5.5" height="21" rx="2" fill={pants} />
-        <ellipse cx="-4" cy="-1.5" rx="4.2" ry="2.2" fill="#1a1110" />
-        <ellipse cx="4" cy="-1.5" rx="4.2" ry="2.2" fill="#1a1110" />
+      <g transform={flip ? 'scale(-1 1)' : undefined}>
+      <g className={walking ? 'hwyl-walkbob' : anim('hwyl-bob')} style={walking ? undefined : style}>
+        {/* legs + shoes (swing when walking) */}
+        <g className={walking ? 'hwyl-leg-a' : undefined} style={{ transformOrigin: '-4px -22px' }}>
+          <rect x="-6.5" y="-23" width="5.5" height="21" rx="2" fill={pants} />
+          <ellipse cx="-4" cy="-1.5" rx="4.2" ry="2.2" fill="#1a1110" />
+        </g>
+        <g className={walking ? 'hwyl-leg-b' : undefined} style={{ transformOrigin: '4px -22px' }}>
+          <rect x="1" y="-23" width="5.5" height="21" rx="2" fill={pants} />
+          <ellipse cx="4" cy="-1.5" rx="4.2" ry="2.2" fill="#1a1110" />
+        </g>
 
         {/* arms (behind torso) */}
-        <g className={anim('hwyl-sway')} style={{ ...style, transformOrigin: '-11px -40px' }}>
+        <g className={walking ? 'hwyl-leg-b' : anim('hwyl-sway')} style={{ ...(walking ? {} : style), transformOrigin: '-11px -40px' }}>
           <rect x="-14.5" y="-42" width="5.5" height="19" rx="2.7" fill={outfitDark} />
           <circle cx="-11.8" cy="-22" r="3" fill={skin} />
         </g>
-        <rect x="9" y="-42" width="5.5" height="19" rx="2.7" fill={outfitDark} />
-        <circle cx="11.8" cy="-22" r="3" fill={skin} />
+        <g className={walking ? 'hwyl-leg-a' : undefined} style={{ transformOrigin: '11px -40px' }}>
+          <rect x="9" y="-42" width="5.5" height="19" rx="2.7" fill={outfitDark} />
+          <circle cx="11.8" cy="-22" r="3" fill={skin} />
+        </g>
 
         {/* torso */}
         <rect x="-10.5" y="-45" width="21" height="25" rx="7" fill={outfit} />
         <path d="M -10.5 -38 Q 0 -34 10.5 -38" stroke={shade(outfit, 0.18)} strokeWidth="1" fill="none" opacity="0.6" />
 
-        {accessory === 'apron' && (
+        {!back && accessory === 'apron' && (
           <g>
             <path d="M -8 -36 H 8 V -12 Q 0 -9 -8 -12 Z" fill="#f4e9d6" />
             <rect x="-3.5" y="-30" width="7" height="4" rx="1" fill="#e3d2b4" />
           </g>
         )}
-        {accessory === 'tie' && (
+        {!back && accessory === 'tie' && (
           <g>
             <path d="M -4 -45 L 0 -41 L 4 -45 Z" fill="#f4e9d6" />
             <path d="M -1.6 -41 L 1.6 -41 L 2.6 -30 L 0 -27 L -2.6 -30 Z" fill="#7a2e31" />
           </g>
         )}
-        {accessory === 'badge' && <rect x="3" y="-40" width="5" height="3.5" rx="0.8" fill="#d9a15b" stroke="#8a5a26" strokeWidth="0.5" />}
+        {!back && accessory === 'badge' && <rect x="3" y="-40" width="5" height="3.5" rx="0.8" fill="#d9a15b" stroke="#8a5a26" strokeWidth="0.5" />}
         {accessory === 'clipboard' && (
           <g transform="translate(13 -27) rotate(-8)">
             <rect x="-4" y="-6" width="9" height="12" rx="1" fill="#a87a4a" />
@@ -92,7 +103,18 @@ export function AvatarFigure({ look, accessory, animated = true, delay = 0 }: {
           </g>
         )}
 
+        {back && (
+          <g fill={hair}>
+            {hairStyle === 'buzz'
+              ? <circle cx="0" cy="-57.5" r="10.6" opacity="0.9" />
+              : <circle cx="0" cy="-57.5" r="11.4" />}
+            {(hairStyle === 'long') && <path d="M -11.4 -57 L -10 -38 L 10 -38 L 11.4 -57 Z" />}
+            {hairStyle === 'ponytail' && <path d="M -2.5 -52 Q 0 -38 2.5 -52 Z" />}
+          </g>
+        )}
+
         {/* face */}
+        {!back && (<>
         <g className={anim('hwyl-blink')} style={style}>
           <ellipse cx="-3.8" cy="-56" rx="1.35" ry="1.7" fill="#2a1612" />
           <ellipse cx="3.8" cy="-56" rx="1.35" ry="1.7" fill="#2a1612" />
@@ -107,6 +129,8 @@ export function AvatarFigure({ look, accessory, animated = true, delay = 0 }: {
             <path d="M -0.7 -56 H 0.7" />
           </g>
         )}
+        </>)}
+      </g>
       </g>
     </g>
   )

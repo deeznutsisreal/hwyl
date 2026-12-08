@@ -41,7 +41,7 @@ Supabase → **SQL Editor** → **New query** → paste all of `supabase/migrati
 ## 3. Check it works
 
 - **Home page:** a cutaway café with a kitchen, coffee station, cashier counter, indoor and outdoor dining, the manager's office and your personal corner.
-- **Your team in the café:** Tess (kitchen), Jun (coffee station), Bea (behind the counter), Lito (office), Ramon (dining room), Mika (personal corner). They breathe and blink.
+- **Your team in the café:** Tess (kitchen), Jun (coffee station), Bea (behind the counter), Lito (office), Ramon (dining room), Mika (personal corner). They walk around the café, pause, and return to their stations: Jun delivers to tables and steps outside, Ramon checks the dining room and terrace, Tess pops into the office. Anyone you hover over stops and waits.
 - **Hover** over a person for their card. **Click** a person, or objects like the cash register, espresso machine, fridge, desk or reading chair, to open that dashboard. **Click a room's floor** to pin its info card.
 - **Status bubbles** come from your real data. Right now Bea shows **!** because Loyverse isn't connected, and Lito and Ramon show **…** because there's no data yet.
 - **Time of day** follows Manila time: morning, daytime, golden hour and night (lamps and string lights glow). Preview night by adding `?hour=21` to the end of your site's address.
