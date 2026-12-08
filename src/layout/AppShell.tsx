@@ -57,6 +57,9 @@ function Stat({ label, value, hint, tone = 'default' }: { label: string; value: 
 function TopBar({ onMenu }: { onMenu: () => void }) {
   const { business } = useBusiness()
   const stats = useTopBarStats()
+  const pm = stats.profitMonth
+  const profitValue = pm && pm.value !== null ? formatPeso(pm.value) : 'Not enough data'
+  const profitTone = !pm || pm.value === null ? 'muted' : pm.value >= 0 ? 'good' : 'bad'
 
   const salesValue =
     stats.loading ? '…'
@@ -93,8 +96,8 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
             hint={stats.sales?.kind === 'value' ? `Net sales, ${stats.sales.transactions} transactions` : 'Connect Loyverse in Settings to see real sales'} />
           <Stat label="Today's expenses" value={expensesValue} tone={stats.expensesToday?.count ? 'default' : 'muted'}
             hint="Expenses dated today, from the Accountant's records" />
-          <Stat label="Profit status" value="Not enough data" tone="muted"
-            hint="Profit needs synced sales plus recorded costs. The General Manager will calculate it." />
+          <Stat label={`Profit this month${pm?.value !== null && pm?.estimated ? ' (est.)' : ''}`} value={profitValue} tone={profitTone}
+            hint={pm?.reason ?? 'Profit needs synced sales plus recorded costs.'} />
         </div>
 
         <div className="ml-auto flex items-center gap-3 md:ml-2">
@@ -106,7 +109,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
       <div className="flex gap-2 overflow-x-auto px-3 pb-2 md:hidden">
         <Stat label="Sales today" value={salesValue} tone={stats.sales?.kind === 'value' ? 'default' : 'muted'} />
         <Stat label="Expenses today" value={expensesValue} tone={stats.expensesToday?.count ? 'default' : 'muted'} />
-        <Stat label="Profit" value="Not enough data" tone="muted" />
+        <Stat label="Profit (month)" value={profitValue} tone={profitTone} hint={pm?.reason} />
       </div>
       {stats.error && <div className="bg-alert/80 px-4 py-1 text-xs text-white">Couldn't refresh the top bar: {stats.error}</div>}
     </header>

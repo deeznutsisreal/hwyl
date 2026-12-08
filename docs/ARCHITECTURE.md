@@ -86,13 +86,16 @@ src/
   accountant/                Lito's expense module: list, form, report, recurring,
                              import, suppliers, categories
   assistant/                 Mika: today, tasks, archive, overdue, goals, habits, reminders
-  sales/                     Bea: KPIs, comparisons, trend, products, transactions, targets
-supabase/functions/
-  loyverse-sync/index.ts     the server-side Loyverse sync (Edge Function)
+  sales/                     Bea: calendar + list views, KPIs, comparisons, trend, products, transactions, targets
+  finance/                   Ramon: profit engine hooks, GM page, profit card, shared chart styling
+  inventory/                 Tess: stock, purchases/counts/waste, history, usage vs recipes, recipes, settings
+  operations/                Jun: today board, schedule, attendance, staff, checklists, incidents, maintenance, daily log
   pages/                     café, settings, module pages
-  components/                loading / error / empty states
+  components/                states, modals, DateRangeCalendar, PeriodPicker, CharacterHeader
   lib/                       Supabase client, ₱ + Manila formatting, character list
 supabase/migrations/         SQL files, run in order
+supabase/functions/
+  loyverse-sync/index.ts     the server-side Loyverse sync (Edge Function)
 ```
 
 ## The virtual café (Phase 2)
@@ -111,7 +114,7 @@ supabase/migrations/         SQL files, run in order
 - **Receipts** go to the private `receipts` bucket under `<business_id>/<expense_id>/…`. They are opened with a 2-minute signed link, never a public URL. Deleting an expense also deletes its receipt.
 - **Recurring bills:** the first expense marked "Recurring" holds the schedule. Each later payment is a normal expense linked to it by `recurring_parent_id`. The next due date is worked out from the latest payment (month-ends clamp: Jan 31 → Feb 28). Nothing is created automatically.
 - **CSV import** checks every row (required columns, known category, valid date and amount). It flags likely duplicates (same date, name and amount already recorded) and tags the whole batch with an `import_batch_id`, so one click undoes it.
-- **Monthly report** uses `transaction_date`, the accrual view of when the cost was incurred. The cash view, by `payment_date`, arrives with the General Manager in Phase 6.
+- **Monthly report** uses `transaction_date`, the accrual view of when the cost was incurred. The cash view, by `payment_date`, is on Ramon's page (Phase 6).
 - Chart colours: maroon = operating, caramel = stock purchase, blue = equipment. All three were checked for colour-blind separation and contrast. Every chart has a table version.
 - After any change, the app sends a "data changed" signal, so the top bar and the café's status bubbles refresh straight away.
 
@@ -154,3 +157,49 @@ supabase/migrations/         SQL files, run in order
 - **Tested here:**
   - The SQL ran against a real PostgreSQL database with Loyverse-format receipts. Totals were checked by hand.
   - The Edge Function ran against the real database and a simulated Loyverse API: a 600-receipt import resumed in chunks, then repeat syncs, a refund, a late upload, a rate limit, a revoked token, the scheduled call, a webhook and disconnect.
+
+## Profit, Inventory & Operations (Phase 6)
+
+**One profit engine.** `financial_summary`, `financial_timeseries` and `daily_overview` (file 0014) are the only place profit is calculated. Bea's profit card, Bea's calendar, Ramon's page and the top bar all call them, so the figures always agree.
+
+- **Accrual (profit):**
+  - Net sales come from Loyverse.
+  - Cost of goods is Loyverse's `cost_total` per line.
+  - Gross profit = net sales − cost of goods.
+  - Operating expenses are the expenses whose category is `operating`, dated by `transaction_date`.
+  - Operating profit = gross profit − operating expenses.
+  - Net profit is shown as equal to operating profit, labelled "before tax", because tax, interest and depreciation aren't tracked.
+- **No double counting:**
+  - `cogs_purchase` expenses (stock bought) are cash out but are not subtracted from profit; their cost reaches profit as cost of goods when sold.
+  - `capital` (equipment) is never an expense in profit.
+- **Missing data:**
+  - Cost of goods with no item costs → `null` ("Not enough data").
+  - Some items without cost → "estimated".
+  - No expenses recorded → a warning, and the top bar shows "Not enough data".
+- **Cash:**
+  - Cash in = payments received minus refunds paid, by sale day. Tips are noted as included.
+  - Cash out = expenses with `payment_status = paid`, by `payment_date`.
+
+**Sales calendar.** `DateRangeCalendar` supports:
+
+- pointer drag, using pointer capture with `touch-action: none`, which also works with a finger on phones
+- clicking a single day, Shift+click to extend a selection, the week buttons, and the month title
+- the keyboard: Enter or Space selects
+
+The range it sets is the single source for every report on Bea's page, and so is the comparison range.
+
+**Inventory:**
+
+- Stock = the sum of `inventory_movements`, which is append-only: there is no update or delete policy.
+- `record_inventory_purchase` adds a purchase movement and, only if asked, a linked `cogs_purchase` expense in the same transaction.
+- `record_stock_count` stores the difference between the counted and the recorded stock.
+- `theoretical_usage` is recipes × units sold, shown next to recorded movements and never applied to stock.
+- Automatic deduction is a trigger on `sales_line_items`. It runs only when `business_settings.auto_deduct_inventory` is on, and only for sales after `auto_deduct_since`. Re-syncing a receipt replaces its deductions instead of adding to them.
+- The low-stock trigger sends one notification per item per day.
+
+**Operations:**
+
+- `ensure_operational_tasks` copies the active checklist templates into the day's `operational_tasks`, at most once per template item per day.
+- The Today board calls it for today and for future days only, so past days are never filled in after the fact.
+- `operations_daily_summary` feeds the board.
+- The café status a manager sets for the day overrides the opening hours in the top bar.

@@ -6,7 +6,7 @@ A Sims-inspired café world for **HWYL Community Cafe**: click a character to op
 
 ---
 
-## Where we are: Phase 5 of 7 — Loyverse & Sales
+## Where we are: Phase 6 of 7: Profit, Inventory & Operations
 
 | Phase | What gets built | Status |
 |---|---|---|
@@ -14,11 +14,47 @@ A Sims-inspired café world for **HWYL Community Cafe**: click a character to op
 | 2 | The playable 2.5D café scene with the six animated characters | ✅ done |
 | 3 | Accountant: expenses, receipts, CSV import/export | ✅ done |
 | 4 | Personal Assistant: tasks with midnight carryover, goals, habits, reminders | ✅ done |
-| **5** | Loyverse connection + Sales Manager dashboard | **← you are here** |
-| 6 | General Manager (profit & cash flow), Inventory, Operations | next: Inventory + Operations first |
+| 5 | Loyverse connection + Sales Manager dashboard | ✅ done |
+| **6** | Sales calendar, General Manager (profit & cash flow), Inventory, Operations | **← you are here** |
 | 7 | Reports and exports, polish | |
 
 See `docs/ARCHITECTURE.md` for how everything fits together.
+
+---
+
+# Phase 6 update: Sales calendar, Ramon, Tess and Jun (about 10 minutes)
+
+No new server program this time: one SQL file and the new code.
+
+## 1. Run the Phase 6 SQL
+
+1. Supabase → **SQL Editor** → **New query**.
+2. Open `supabase/migrations/0014_finance_inventory_operations.sql`, copy **all** of it, paste, click **Run**.
+3. You should see **"Success. No rows returned"**. A warning about destructive operations is expected: click **Run this query**.
+
+It's safe to run twice. It adds functions and triggers only; it doesn't change or delete any of your data.
+
+## 2. Upload the code
+
+Same as before: in GitHub, upload the contents of the unzipped `hwyl` folder over the old files (drag the folders in, then **Commit changes**). Vercel redeploys by itself in about a minute.
+
+## 3. Check it
+
+1. **Settings → System check** → *Profit, inventory & operations engine (file 0014)* says **Ready**.
+2. **Bea (Sales)** opens on the new **Calendar**. Press on a day and drag to another day: the whole page (numbers, charts, best-sellers, transactions, profit) changes to those dates. Click **Wk** for a week, the month name for the whole month. Use **Pick comparison dates on the calendar** to compare two periods. **List** (top right) brings back the old filters.
+3. **Ramon (Business overview)**: switch between **Profit (accrual)** and **Cash flow**. Any warning in the yellow box tells you what data is missing. Try **Profit & loss CSV**.
+4. **Tess (Inventory)**: **Add item** for something on your shelf with how much you have now. Then **+ Buy** to record a delivery (tick *also record as an expense* only if Lito hasn't already recorded that bill) and **Count** to match a real shelf count.
+5. **Jun (Operations)**: add your team in **Staff**, then go to **Today**: tick a checklist task, clock someone **In**, and set the café to **Open**. The top bar's open/closed badge follows what you set here.
+6. The top bar's third box now shows **Profit this month** (or "Not enough data" with the reason when you hover it).
+
+### Good to know
+
+- **Accrual vs cash.** *Profit* counts sales and costs on the day they happen, paid or not. *Cash flow* counts money on the day it actually moved. They differ because of unpaid bills, stock bought in advance and equipment: Ramon's page explains the difference with your own numbers.
+- **No double counting.** Cost of goods comes from Loyverse's item costs at each sale. Stock purchases are cash out, but they don't reduce profit a second time. Equipment is an asset, not a running cost.
+- **Item costs matter.** If an item has no cost in Loyverse, profit is marked *estimated* (or "Not enough data" if no items have costs). Add costs in Loyverse → Items.
+- **Stock is never deducted automatically** unless you switch it on in Tess → Settings. Until then, recipes only show *theoretical* usage next to what you recorded. Switching it on affects new sales only.
+- **History is kept.** Stock movements can't be edited or deleted; fix mistakes with a count or adjustment. Staff are set to "No longer working here" instead of being deleted.
+- **Daily checklists** are created from Jun's templates when you open the Today board (for today or a future day). Editing a template doesn't change past days.
 
 ---
 
@@ -229,6 +265,7 @@ The database is created by running the SQL files, **in order**, one at a time.
    | 11 | `0011_schedules.sql` | midnight & 5-minute server jobs (Phase 4) |
    | 12 | `0012_sales_engine.sql` | sales import & report functions (Phase 5) |
    | 13 | `0013_loyverse_schedule.sql` | 15-minute Loyverse sync (Phase 5, after deploying the function) |
+   | 14 | `0014_finance_inventory_operations.sql` | profit engine, stock purchases & counts, recipes usage, daily operations board (Phase 6) |
 
    Supabase may show a warning like *"This query has destructive operations"* or *"…contains statements that may affect RLS"*. That's expected — click **Run this query**.
 

@@ -1,12 +1,12 @@
 import { manilaToday } from '../lib/format'
 
-export type Preset = 'today' | 'yesterday' | 'this_week' | 'last_7' | 'this_month' | 'last_month' | 'last_30' | 'this_year' | 'custom'
+export type Preset = 'today' | 'yesterday' | 'this_week' | 'last_week' | 'last_7' | 'this_month' | 'last_month' | 'last_30' | 'this_year' | 'custom'
 export type Compare = 'previous' | 'last_year' | 'custom' | 'none'
 export type Grain = 'day' | 'week' | 'month' | 'year'
 export interface Range { from: string; to: string }
 
 export const PRESETS: { value: Preset; label: string }[] = [
-  { value: 'today', label: 'Today' }, { value: 'yesterday', label: 'Yesterday' }, { value: 'this_week', label: 'This week' },
+  { value: 'today', label: 'Today' }, { value: 'yesterday', label: 'Yesterday' }, { value: 'this_week', label: 'This week' }, { value: 'last_week', label: 'Last week' },
   { value: 'last_7', label: 'Last 7 days' }, { value: 'this_month', label: 'This month' }, { value: 'last_month', label: 'Last month' },
   { value: 'last_30', label: 'Last 30 days' }, { value: 'this_year', label: 'This year' }, { value: 'custom', label: 'Custom dates…' },
 ]
@@ -23,6 +23,7 @@ export function presetRange(p: Preset, custom: Range): Range {
     case 'today': return { from: t, to: t }
     case 'yesterday': return { from: addDays(t, -1), to: addDays(t, -1) }
     case 'this_week': return { from: addDays(t, -dow), to: t }
+    case 'last_week': return { from: addDays(t, -dow - 7), to: addDays(t, -dow - 1) }
     case 'last_7': return { from: addDays(t, -6), to: t }
     case 'this_month': return { from: ymd(y, m - 1, 1), to: t }
     case 'last_month': return { from: ymd(y, m - 2, 1), to: ymd(y, m - 1, 0) }
@@ -54,7 +55,7 @@ export function compareRange(r: Range, c: Compare, custom: Range, preset?: Prese
   if (preset === 'this_month') return { from: shiftMonths(r.from, -1), to: shiftMonths(r.to, -1) }
   if (preset === 'last_month') { const from = shiftMonths(r.from, -1); return { from, to: lastDayOf(from) } }
   if (preset === 'this_year') return { from: yearBack(r.from), to: yearBack(r.to) }
-  if (preset === 'this_week') return { from: addDays(r.from, -7), to: addDays(r.to, -7) }
+  if (preset === 'this_week' || preset === 'last_week') return { from: addDays(r.from, -7), to: addDays(r.to, -7) }
   const n = daysIn(r)
   return { from: addDays(r.from, -n), to: addDays(r.from, -1) }
 }

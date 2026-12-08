@@ -15,12 +15,12 @@ import { LoadingState } from './components/States'
 const AccountantPage = lazy(() => import('./accountant/AccountantPage'))
 const AssistantPage = lazy(() => import('./assistant/AssistantPage'))
 const SalesPage = lazy(() => import('./sales/SalesPage'))
+const GMPage = lazy(() => import('./finance/GMPage'))
+const InventoryPage = lazy(() => import('./inventory/InventoryPage'))
+const OperationsPage = lazy(() => import('./operations/OperationsPage'))
 
 // What each module will contain. These pages show NO figures until built.
 const PLANS = {
-  overview: { phase: 6, plan: ['Net sales, COGS, gross and operating profit', 'Accrual view vs cash-flow view, clearly separated', 'Daily / weekly / monthly / annual summaries and trends', '"Not enough data" wherever a figure can\'t be calculated'] },
-  inventory: { phase: 6, plan: ['Stock items, purchases, adjustments, waste and spoilage', 'Low-stock alerts and inventory value', 'Recipe mapping and theoretical consumption (never auto-deducted unless you switch it on)', 'CSV import and export'] },
-  operations: { phase: 6, plan: ['Employee directory, schedules and attendance', 'Opening, closing and cleaning checklists you can edit', 'Incidents, maintenance and daily manager notes'] },
   reports: { phase: 7, plan: ['Sales, expense, profit & loss, cash flow, inventory reports', 'Task completion and goal progress reports', 'Custom date ranges and CSV downloads'] },
 }
 
@@ -49,11 +49,11 @@ export default function App() {
     <Routes>
       <Route element={<Protected />}>
         <Route index element={<CafePage />} />
-        <Route path="overview" element={<ModulePage route="/overview" {...PLANS.overview} />} />
+        <Route path="overview" element={<Suspense fallback={<LoadingState label="Finding Ramon…" />}><GMPage /></Suspense>} />
         <Route path="sales" element={<Suspense fallback={<LoadingState label="Opening the till…" />}><SalesPage /></Suspense>} />
         <Route path="expenses" element={<Suspense fallback={<LoadingState label="Opening Lito’s office…" />}><AccountantPage /></Suspense>} />
-        <Route path="inventory" element={<ModulePage route="/inventory" {...PLANS.inventory} />} />
-        <Route path="operations" element={<ModulePage route="/operations" {...PLANS.operations} />} />
+        <Route path="inventory" element={<Suspense fallback={<LoadingState label="Checking the shelves…" />}><InventoryPage /></Suspense>} />
+        <Route path="operations" element={<Suspense fallback={<LoadingState label="Finding Jun…" />}><OperationsPage /></Suspense>} />
         <Route path="personal" element={<Suspense fallback={<LoadingState label="Finding Mika…" />}><AssistantPage /></Suspense>} />
         <Route path="reports" element={<ModulePage route="/reports" title="Reports" {...PLANS.reports} />} />
         <Route path="settings" element={<SettingsPage />} />

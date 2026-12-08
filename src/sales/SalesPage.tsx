@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, LabelList, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { ArrowLeft, Info, PlugZap, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react'
+import { ArrowLeft, CalendarDays, GitCompareArrows, Info, List, PlugZap, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react'
 import { useBusiness } from '../business/BusinessProvider'
 import { supabase } from '../lib/supabase'
 import { errorMessage, formatPeso } from '../lib/format'
@@ -14,6 +14,8 @@ import { PRESETS, autoGrain, compareRange, fmtRange, periodLabel, presetRange, t
 import ProductTable, { type ProductRow } from './ProductTable'
 import Transactions from './Transactions'
 import TargetCard from './TargetCard'
+import ProfitCard from '../finance/ProfitCard'
+import DateRangeCalendar, { type DateRange, type DayStat } from '../components/DateRangeCalendar'
 
 interface Summary {
   gross_sales: number; discounts: number; refunds: number; net_sales: number; taxes: number; tips: number
@@ -80,7 +82,14 @@ export default function SalesPage() {
   const [customCmp, setCustomCmp] = useState<Range>(() => presetRange('last_month', { from: '', to: '' }))
   const [grainChoice, setGrainChoice] = useState<Grain | 'auto'>('auto')
 
+  const [params, setParams] = useSearchParams()
+  const view: 'calendar' | 'list' = params.get('view') === 'list' ? 'list' : 'calendar'
+  const setView = (v: 'calendar' | 'list') => setParams(v === 'calendar' ? {} : { view: v }, { replace: true })
   const range = presetRange(preset, custom)
+  const [calMonth, setCalMonth] = useState(() => range.to.slice(0, 7))
+  const [editing, setEditing] = useState<'primary' | 'compare'>('primary')
+  const [days, setDays] = useState<Record<string, DayStat>>({})
+  const [daysLoading, setDaysLoading] = useState(false)
   const cmp = compareRange(range, compare, customCmp, preset)
   const grain: Grain = grainChoice === 'auto' ? autoGrain(range) : grainChoice
 
@@ -123,6 +132,28 @@ export default function SalesPage() {
   useEffect(() => { setData(null); load() }, [load])
   useDataChanged(load)
 
+  const loadDays = useCallback(async () => {
+    const [yy, mm] = calMonth.split('-').map(Number)
+    const from = new Date(Date.UTC(yy, mm - 1, 1 - 7)).toISOString().slice(0, 10)
+    const to = new Date(Date.UTC(yy, mm, 14)).toISOString().slice(0, 10)
+    setDaysLoading(true)
+    const { data: rows, error: e } = await supabase.rpc('daily_overview', { p_business: business.id, p_from: from, p_to: to })
+    setDaysLoading(false)
+    if (e) { if (!/daily_overview|schema cache/.test(e.message)) setError(errorMessage(e)); return }
+    setDays(Object.fromEntries(((rows ?? []) as Record<string, unknown>[]).map((r) => [String(r.day), { net_sales: Number(r.net_sales), transactions: Number(r.transactions), expenses: Number(r.expenses), refunds: Number(r.refunds) }])))
+  }, [business.id, calMonth])
+  useEffect(() => { if (view === 'calendar') loadDays() }, [loadDays, view])
+  useDataChanged(loadDays)
+
+  function pickPreset(p: Preset) {
+    setPreset(p)
+    if (p !== 'custom') setCalMonth(presetRange(p, custom).to.slice(0, 7))
+  }
+  function onCalendarSelect(r: DateRange, which: 'primary' | 'compare') {
+    if (which === 'primary') { setPreset('custom'); setCustom(r) }
+    else { setCompare('custom'); setCustomCmp(r); setEditing('primary') }
+  }
+
   async function syncNow() {
     setSyncing('Syncing…')
     try {
@@ -156,11 +187,17 @@ export default function SalesPage() {
         <div className="flex h-20 w-16 items-end justify-center overflow-hidden rounded-2xl bg-gradient-to-b from-cream to-latte shadow-[var(--shadow-card)]">
           <AvatarBadge look={resolveAppearance('sales', saved)} accessory={ROLE_ACCESSORY.sales} size={50} animated />
         </div>
-        <div className="flex-1">
+        <div className="min-w-[180px] flex-1">
           <p className="text-xs font-bold uppercase tracking-wide text-sepia">{name} · Sales Manager</p>
           <h1 className="font-display text-3xl text-espresso">Sales</h1>
           <p className="text-sm text-sepia">Real receipts from Loyverse{lastSync ? ` · last synced ${lastSync}` : ''}.</p>
         </div>
+        {hasData && (
+          <div className="flex rounded-xl border border-latte bg-white p-0.5" role="tablist" aria-label="View">
+            <button role="tab" aria-selected={view === 'calendar'} onClick={() => setView('calendar')} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-bold ${view === 'calendar' ? 'bg-maroon text-cream' : 'text-roast'}`}><CalendarDays className="h-4 w-4" /> Calendar</button>
+            <button role="tab" aria-selected={view === 'list'} onClick={() => setView('list')} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-bold ${view === 'list' ? 'bg-maroon text-cream' : 'text-roast'}`}><List className="h-4 w-4" /> List</button>
+          </div>
+        )}
         {conn?.status === 'connected' && (
           <button className="btn-ghost border border-latte" onClick={syncNow} disabled={Boolean(syncing)}>
             {syncing ? <Spinner className="!h-4 !w-4" /> : <RefreshCw className="h-4 w-4" />} {syncing ?? 'Sync now'}
@@ -186,11 +223,67 @@ export default function SalesPage() {
 
       {hasData && (
         <>
-          {/* filters: one row above everything */}
+          {view === 'calendar' && (
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <section className="card p-4">
+                <DateRangeCalendar month={calMonth} onMonthChange={setCalMonth} days={days} selection={range} compare={cmp}
+                  editing={editing} onSelect={onCalendarSelect} loading={daysLoading} />
+              </section>
+              <aside className="card space-y-3 p-4">
+                <div>
+                  <div className="label">Quick select</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year'] as Preset[]).map((p) => (
+                      <button key={p} onClick={() => pickPreset(p)} className={`rounded-full border px-3 py-1 text-xs font-bold ${preset === p ? 'border-maroon bg-maroon text-cream' : 'border-latte bg-white text-roast hover:bg-cream'}`}>
+                        {PRESETS.find((x) => x.value === p)?.label}
+                      </button>
+                    ))}
+                    <span className={`rounded-full border px-3 py-1 text-xs font-bold ${preset === 'custom' ? 'border-maroon bg-maroon text-cream' : 'border-dashed border-latte text-sepia'}`}>Custom range</span>
+                  </div>
+                </div>
+                <div className="rounded-xl bg-maroon/10 p-3">
+                  <div className="text-[11px] font-bold uppercase tracking-wide text-maroon">Selected period</div>
+                  <div className="font-display text-lg text-espresso">{fmtRange(range)}</div>
+                  {data?.s && <div className="text-sm text-espresso/80"><b>{formatPeso(data.s.net_sales)}</b> net · {data.s.transactions.toLocaleString('en-PH')} transactions</div>}
+                </div>
+                <div>
+                  <label className="label" htmlFor="cal-cmp">Compare with</label>
+                  <select id="cal-cmp" className="input" value={compare} onChange={(e) => { setCompare(e.target.value as Compare); setEditing('primary') }}>
+                    <option value="previous">{preset === 'this_month' ? 'Same days last month' : preset === 'this_year' ? 'Same dates last year' : preset === 'this_week' || preset === 'last_week' ? 'The week before' : preset === 'last_month' ? 'The month before' : 'The same number of days before'}</option>
+                    <option value="last_year">Same dates last year</option>
+                    <option value="custom">Dates I pick on the calendar</option>
+                    <option value="none">No comparison</option>
+                  </select>
+                  <button className={`btn mt-2 w-full border ${editing === 'compare' ? 'border-caramel bg-caramel text-white' : 'border-latte bg-white text-roast hover:bg-cream'}`}
+                    onClick={() => { setEditing(editing === 'compare' ? 'primary' : 'compare'); if (compare !== 'custom' && cmp) setCustomCmp(cmp) }}>
+                    <GitCompareArrows className="h-4 w-4" /> {editing === 'compare' ? 'Now drag on the calendar… (click to cancel)' : 'Pick comparison dates on the calendar'}
+                  </button>
+                  {cmp && (
+                    <div className="mt-2 rounded-xl border border-dashed border-caramel bg-amber/10 p-3">
+                      <div className="text-[11px] font-bold uppercase tracking-wide text-caramel">Compared with</div>
+                      <div className="font-display text-base text-espresso">{fmtRange(cmp)}</div>
+                      {data?.c && <div className="text-sm text-espresso/80"><b>{formatPeso(data.c.net_sales)}</b> net · {data.c.transactions.toLocaleString('en-PH')} transactions</div>}
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <div className="label">Chart by</div>
+                  <div className="flex rounded-xl border border-latte bg-white p-0.5">
+                    {(['auto', 'day', 'week', 'month', 'year'] as const).map((g) => (
+                      <button key={g} onClick={() => setGrainChoice(g)} className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-bold capitalize ${grainChoice === g ? 'bg-maroon text-cream' : 'text-roast'}`}>{g}</button>
+                    ))}
+                  </div>
+                </div>
+              </aside>
+            </div>
+          )}
+
+          {/* List view: filters in one row above everything */}
+          {view === 'list' && (
           <div className="card flex flex-wrap items-end gap-3 p-4">
             <div>
               <label className="label" htmlFor="s-period">Period</label>
-              <select id="s-period" className="input !w-auto" value={preset} onChange={(e) => setPreset(e.target.value as Preset)}>
+              <select id="s-period" className="input !w-auto" value={preset} onChange={(e) => pickPreset(e.target.value as Preset)}>
                 {PRESETS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
               </select>
             </div>
@@ -225,6 +318,7 @@ export default function SalesPage() {
             </div>
             <p className="w-full text-xs text-sepia">Showing <b>{fmtRange(range)}</b>{cmp ? <> compared with <b>{fmtRange(cmp)}</b></> : null}. All dates are Manila time.</p>
           </div>
+          )}
 
           {!data && !error && <LoadingState label="Crunching the numbers…" />}
           {data && s && (
@@ -239,6 +333,8 @@ export default function SalesPage() {
                 <Kpi label="Taxes collected" value={formatPeso(s.taxes)} help="Shown separately. If your prices include VAT, it is also inside gross and net sales." />
                 <Kpi label="Tips" value={formatPeso(s.tips)} help="Tips belong to staff. Not counted as café revenue." />
               </div>
+
+              <ProfitCard range={range} compare={cmp} />
 
               <TargetCard />
 

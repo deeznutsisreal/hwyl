@@ -14,6 +14,8 @@ export interface TopBarStats {
   sales: SalesFigure | null
   expensesToday: { total: number; count: number } | null
   unreadNotifications: number
+  /** Month-to-date operating profit from the shared profit engine; null value = not enough data */
+  profitMonth: { value: number | null; estimated: boolean; reason: string } | null
   businessStatus: { label: string; open: boolean; source: 'manual' | 'hours' }
 }
 
@@ -26,6 +28,7 @@ export function useTopBarStats(): TopBarStats & { reload: () => void } {
     sales: null,
     expensesToday: null,
     unreadNotifications: 0,
+    profitMonth: null,
   })
   const [manualStatus, setManualStatus] = useState<string | null>(null)
 
@@ -63,6 +66,19 @@ export function useTopBarStats(): TopBarStats & { reload: () => void } {
         sales = { kind: 'value', netSales: net, transactions: tx }
       }
 
+      // Profit this month so far (the same numbers Ramon shows). Missing engine = no figure, not zero.
+      let profitMonth: TopBarStats['profitMonth'] = null
+      const fin = await supabase.rpc('financial_summary', { p_business: business.id, p_from: today.slice(0, 8) + '01', p_to: today })
+      if (!fin.error && fin.data) {
+        const f = fin.data as { profit: { operating_profit: number | null; estimated: boolean }; cogs: { status: string }; sources: { expense_count: number } }
+        const reason = f.cogs.status === 'no_sales' ? 'No sales yet this month'
+          : f.cogs.status === 'missing' ? 'Items sold have no cost in Loyverse'
+          : !f.sources.expense_count ? 'No expenses recorded this month, so profit would look too high'
+          : f.profit.estimated ? 'Estimated: some items sold have no cost in Loyverse' : 'Operating profit, month to date'
+        const value = f.sources.expense_count ? f.profit.operating_profit : null
+        profitMonth = { value: value === null ? null : Number(value), estimated: f.profit.estimated, reason }
+      }
+
       const rows = expenses.data ?? []
       setManualStatus(opStatus.data?.status ?? null)
       setState({
@@ -71,6 +87,7 @@ export function useTopBarStats(): TopBarStats & { reload: () => void } {
         sales,
         expensesToday: { total: rows.reduce((s, r) => s + Number(r.amount), 0), count: rows.length },
         unreadNotifications: notes.count ?? 0,
+        profitMonth,
       })
     } catch (err) {
       setState((s) => ({ ...s, loading: false, error: errorMessage(err) }))
