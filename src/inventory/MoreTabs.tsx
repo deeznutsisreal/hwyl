@@ -149,7 +149,14 @@ export function RecipesTab({ items }: { items: Item[] }) {
     const { data, error } = await supabase.from('products').select('id, name, variant_name, price, product_recipes(id, recipe_ingredients(id, inventory_item_id, quantity))')
       .eq('business_id', business.id).is('deleted_at', null).order('name').limit(2000)
     if (error) { setError(errorMessage(error)); return }
-    setError(null); setProducts(data as unknown as Product[])
+    // One recipe per product, so Supabase returns it as a single object (or null), not a list.
+    // Normalise to a list so both shapes work.
+    type Raw = Omit<Product, 'product_recipes'> & { product_recipes: Product['product_recipes'] | NonNullable<Product['product_recipes']>[number] }
+    setError(null)
+    setProducts((data as unknown as Raw[]).map((p) => ({
+      ...p,
+      product_recipes: p.product_recipes == null ? [] : Array.isArray(p.product_recipes) ? p.product_recipes : [p.product_recipes],
+    })))
   }, [business.id])
   useEffect(() => { load() }, [load])
 
