@@ -264,3 +264,69 @@ The range it sets is the single source for every report on Bea's page, and so is
   - `sqltest/test_attendance.sql`: 64 database checks.
   - `fntest/attendance.test.mts`: 34 checks of the function against the real SQL.
   - `e2e/run8.py`: browser test, with a simulated Vercel edge.
+
+
+## Cafe Manager role & payroll (0017)
+
+**Roles.** The full matrix is in `docs/PERMISSIONS.md`.
+- Admin is `owner` or `manager`.
+- Cafe Manager is `cafe_manager`.
+  - `is_business_member()` no longer includes them, so every older policy shuts them out by default.
+  - Their access comes only from the explicit "cafe manager: …" policies.
+- The app mirrors this in `src/lib/permissions.ts`:
+  - `usePerms()`
+  - `<Allowed>` in `App.tsx`
+  - tab and button gating
+  - locked characters in the café
+
+**Expenses.**
+- Cafe Managers can:
+  - insert expenses (`created_by = auth.uid()`)
+  - read their own
+  - update their own
+- `expenses_lock_fields` (BEFORE UPDATE, security invoker) refuses any change other than `amount` from a non-Admin app user.
+- `expenses_audit` (AFTER UPDATE/DELETE) writes `expense_audit`:
+  - `{field:{old,new}}`
+  - a full snapshot on delete
+  - who, their role, when
+- Only Admins can read it, through `expense_change_history()`.
+- Only Admins can delete.
+
+**Inventory.**
+- Cafe Managers can insert items.
+- They can insert movements only of type `purchase` / `opening` with a positive quantity.
+- There's no update or delete policy for them.
+- `record_inventory_purchase` therefore records the purchase, but doesn't change the item's default cost or supplier for them (RLS skips that update).
+
+**Payroll (Admin only).** Every table has RLS limited to `is_business_manager()`, and every function checks it.
+
+Tables:
+- `payroll_settings`:
+  - pay period
+  - tolerance
+  - overtime multiplier
+  - optional unpaid break plus minimum shift length
+  - all null until the Admin decides
+- `pay_rates`:
+  - effective-dated
+  - `pay_rates_keep_history` blocks editing or deleting a rate that has already started
+- `payroll_adjustments`: one row per deviation, with:
+  - a snapshot of the clock times, schedule and tolerance used
+  - status pending / approved / rejected / superseded
+  - `decided_by`, `decided_at` and `decision_reason` (required when decided)
+
+Functions:
+- `refresh_payroll_adjustments()` flags early/late in and out beyond the tolerance, plus unscheduled shifts.
+  - If the attendance times change later, the old item becomes `superseded` and a new pending one is created.
+  - "Reopen" also supersedes, so the decision stays as history.
+- `payroll_preview()` returns one row per attendance day.
+  - It pays scheduled minutes, minus the break if configured.
+  - Approved overtime is added at the multiplier; approved undertime is subtracted.
+  - `amount` is null ("Not enough data") when there's no rate, no clock-out or no settings.
+  - `issues[]` explains why.
+- Nothing pays anyone and nothing connects to a payment provider.
+
+**Team logins.**
+- `api/team.ts` (Vercel Function, service key server-side) verifies the caller's token and calls `team_admin_business()`.
+- Only then does it create, reset or remove a Cafe Manager through Supabase Auth admin. `add_cafe_manager` and `remove_cafe_manager` are service-role only.
+- `team_members()` lists the team for Admins.

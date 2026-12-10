@@ -97,3 +97,11 @@ The selected date range must filter all relevant reports on the page, not just t
 - Recorded times change only through `correct_attendance()`, with a reason, and are audited in `attendance_edits`. Never add an update path that bypasses it.
 - `SUPABASE_SERVICE_ROLE_KEY` lives only in server environments. Never use a `VITE_` name for it.
 - Store timestamps as timestamptz (UTC); display them in Asia/Manila.
+
+## Cafe Manager & payroll rules (do not weaken)
+- Every permission is enforced in the database (RLS, triggers, function checks) or in `/api/*`. `src/lib/permissions.ts` only decides what's shown, and must match `docs/PERMISSIONS.md`.
+- Don't add `cafe_manager` to `is_business_member()`. Give Cafe Managers new access only through explicit, narrow policies.
+- Cafe Managers never see payroll, pay rates, sales, profit or reports. They never delete, and never lower existing stock or expense data. They may change only the amount, only on expenses they created.
+- Every expense update or delete is audited (`expense_audit`). Don't add a path that skips the trigger.
+- Payroll is a preview. Never pay automatically, connect to a payment provider, treat early or late time as paid overtime, or deduct undertime, without an Admin approval that has a reason.
+- Don't assume break, tolerance or overtime rules: they come from `payroll_settings`, set by the Admin. A rate that has started is never edited; add a new effective-dated rate instead.

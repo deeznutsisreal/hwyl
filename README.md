@@ -16,9 +16,83 @@ A Sims-inspired café world for **HWYL Community Cafe**: click a character to op
 | 4 | Personal Assistant: tasks with midnight carryover, goals, habits, reminders | ✅ done |
 | 5 | Loyverse connection + Sales Manager dashboard | ✅ done |
 | 6 | Sales calendar, General Manager (profit & cash flow), Inventory, Operations | ✅ done |
-| **7** | Reports and exports, notification settings, polish | **✅ done: latest update** |
+| 7 | Reports and exports, notification settings, polish | ✅ done |
+| + | Staff attendance; Cafe Manager role & payroll | **✅ done: latest update** |
 
 See `docs/ARCHITECTURE.md` for how everything fits together.
+
+---
+
+# Update: Cafe Manager role & payroll (about 15 minutes)
+
+What's new:
+
+- **Cafe Manager login.** A new role for a day-to-day manager. They can:
+  - see stock levels
+  - add new items and deliveries
+  - add expenses, and fix the amount on expenses they entered
+  - view attendance
+
+  They can't see sales, profit, payroll, pay rates or reports, and they can't delete anything. The full list is in `docs/PERMISSIONS.md`.
+- **Payroll preview (Admin only)** in Jun → **Payroll**. It's worked out from attendance and schedules:
+  - Early or late clock-ins and clock-outs wait for your **Approve / Reject**, and you give a reason each time.
+  - Nothing is paid or deducted automatically.
+- **Hourly pay rates with start dates** in Jun → Staff → (person) → Pay rate. Old rates are kept as history.
+- **Expense change history** in Lito → **Change history**. It shows who changed or deleted an expense, when, and the old and new values.
+- Better text wrapping on small phones.
+
+## 1. Run one new SQL file in Supabase
+
+Open Supabase → **SQL Editor** → **New query**. Paste in the whole of `supabase/migrations/0017_cafe_manager_payroll.sql`, then click **Run**. You should see "Success. No rows returned".
+
+This file changes nothing in your existing sales, expenses, stock or attendance. It adds the new role, payroll tables and audit trail, and it tightens security.
+
+## 2. Upload the code to GitHub
+
+Upload the changed folders the same way as before:
+
+- `src`
+- `api`
+- `docs`
+- `README.md`
+- `CLAUDE.md`
+
+**`api` now has a new file, `team.ts`.** Make sure it's uploaded, because it's what creates Cafe Manager logins.
+
+There are **no new Vercel settings**: it uses the same `SUPABASE_SERVICE_ROLE_KEY` you already added.
+
+## 3. Set up payroll (Admin)
+
+1. Open Jun → **Payroll**. The **Payroll settings** card asks for your café's own rules. HWYL doesn't assume any of these:
+   - **How often you pay:** twice a month, weekly or monthly.
+   - **Grace period (minutes):** clocking in or out within this many minutes of the schedule is ignored, and the shift is paid as scheduled. Anything more goes to you for approval. *A common starting point is 10–15 minutes.*
+   - **Overtime pay rate:** for example 1 (normal rate) or 1.25 (125%). It only applies to overtime you approve. If you're unsure what you're required to pay, check with your accountant.
+   - **Unpaid break:** leave it blank if breaks are paid. HWYL doesn't record breaks, so nothing is deducted unless you set this.
+2. Open Jun → **Staff**, tap each person, and add their **hourly rate** and the date it starts.
+3. Back in **Payroll**, pick the pay period:
+   - Approve or reject each flagged item, giving a reason.
+   - While anything is waiting, or someone has no rate or no clock-out, the page says **"This payroll is incomplete"**.
+   - **CSV** downloads the preview for your records. It's not a payment.
+
+How the hours are counted:
+
+- **A shift with a schedule** is paid the scheduled hours. Approved overtime is added (at the overtime rate) and approved undertime is taken off.
+- **A shift with no schedule** is paid only after you approve it.
+- **A day with no clock-out** shows "Not enough data" until you correct it in Attendance.
+
+## 4. Create a Cafe Manager login (Admin)
+
+Go to **Settings → Team logins**. Enter their email and a starting password (8 or more characters), then tap **Add Cafe Manager**. Give them the details in person. They sign in on the normal login page.
+
+You can set a new password or remove them from the same place. Expenses and stock they recorded stay when you remove them.
+
+## 5. Check it
+
+- **Settings → System check** should show "Cafe Manager role & payroll (file 0017): Ready".
+- Sign in as the Cafe Manager, in a private browser window. Check that:
+  - Sales, Reports and Settings are missing
+  - Jun shows only Attendance
+  - Lito shows only their own expenses, with no delete button
 
 ---
 
