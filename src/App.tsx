@@ -10,6 +10,7 @@ import LoginPage from './pages/LoginPage'
 import SettingsPage from './pages/SettingsPage'
 import { LoadingState } from './components/States'
 import { useAppRole } from './staff/useAppRole'
+import { ROUTE_PERM, usePerms } from './lib/permissions'
 
 // Loaded only when opened, so the café itself loads fast
 const AccountantPage = lazy(() => import('./accountant/AccountantPage'))
@@ -34,6 +35,12 @@ function Protected() {
       <AppShell />
     </BusinessProvider>
   )
+}
+
+/** Pages a role may not open send them back to the café (the database refuses the data anyway). */
+function Allowed({ path, children }: { path: string; children: React.ReactNode }) {
+  const { can } = usePerms()
+  return can(ROUTE_PERM[path]) ? <>{children}</> : <Navigate to="/" replace />
 }
 
 /** Staff attendance: its own page, outside the owner/manager app. */
@@ -75,14 +82,14 @@ export default function App() {
       <Route path="staff" element={<StaffGate />} />
       <Route element={<Protected />}>
         <Route index element={<CafePage />} />
-        <Route path="overview" element={<Suspense fallback={<LoadingState label="Finding Ramon…" />}><GMPage /></Suspense>} />
-        <Route path="sales" element={<Suspense fallback={<LoadingState label="Opening the till…" />}><SalesPage /></Suspense>} />
-        <Route path="expenses" element={<Suspense fallback={<LoadingState label="Opening Lito’s office…" />}><AccountantPage /></Suspense>} />
-        <Route path="inventory" element={<Suspense fallback={<LoadingState label="Checking the shelves…" />}><InventoryPage /></Suspense>} />
-        <Route path="operations" element={<Suspense fallback={<LoadingState label="Finding Jun…" />}><OperationsPage /></Suspense>} />
-        <Route path="personal" element={<Suspense fallback={<LoadingState label="Finding Mika…" />}><AssistantPage /></Suspense>} />
-        <Route path="reports" element={<Suspense fallback={<LoadingState label="Opening the filing cabinet…" />}><ReportsPage /></Suspense>} />
-        <Route path="settings" element={<SettingsPage />} />
+        <Route path="overview" element={<Allowed path="/overview"><Suspense fallback={<LoadingState label="Finding Ramon…" />}><GMPage /></Suspense></Allowed>} />
+        <Route path="sales" element={<Allowed path="/sales"><Suspense fallback={<LoadingState label="Opening the till…" />}><SalesPage /></Suspense></Allowed>} />
+        <Route path="expenses" element={<Allowed path="/expenses"><Suspense fallback={<LoadingState label="Opening Lito’s office…" />}><AccountantPage /></Suspense></Allowed>} />
+        <Route path="inventory" element={<Allowed path="/inventory"><Suspense fallback={<LoadingState label="Checking the shelves…" />}><InventoryPage /></Suspense></Allowed>} />
+        <Route path="operations" element={<Allowed path="/operations"><Suspense fallback={<LoadingState label="Finding Jun…" />}><OperationsPage /></Suspense></Allowed>} />
+        <Route path="personal" element={<Allowed path="/personal"><Suspense fallback={<LoadingState label="Finding Mika…" />}><AssistantPage /></Suspense></Allowed>} />
+        <Route path="reports" element={<Allowed path="/reports"><Suspense fallback={<LoadingState label="Opening the filing cabinet…" />}><ReportsPage /></Suspense></Allowed>} />
+        <Route path="settings" element={<Allowed path="/settings"><SettingsPage /></Allowed>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

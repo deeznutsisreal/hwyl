@@ -25,6 +25,7 @@ export interface SceneCharacter {
   route: string
   look: Appearance
   status?: CharacterStatus
+  locked?: boolean
 }
 
 interface Zone {
@@ -638,9 +639,11 @@ export default function CafeScene({ characters, businessName, isOpen, onOpen }: 
                 {activeChar.status.message}
               </p>
             )}
-            <button className="btn-primary mt-3 w-full !py-1.5" onClick={() => onOpen(activeChar.route)}>
-              Open dashboard <ArrowRight className="h-4 w-4" />
-            </button>
+            {activeChar.locked
+              ? <p className="mt-3 rounded-lg bg-latte/50 px-2 py-1.5 text-center text-xs font-bold text-sepia">Admin only</p>
+              : <button className="btn-primary mt-3 w-full !py-1.5" onClick={() => onOpen(activeChar.route)}>
+                  Open dashboard <ArrowRight className="h-4 w-4" />
+                </button>}
           </motion.div>
           </div>
         )}

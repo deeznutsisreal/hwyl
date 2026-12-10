@@ -9,9 +9,12 @@ import { Modal } from '../components/Modal'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import { addDays } from '../sales/periods'
 import { empName, fmtDay, hhmm, type Employee, type Shift } from './data'
+import { PayRates } from './Payroll'
+import { usePerms } from '../lib/permissions'
 
 /* ---------------- Staff directory ---------------- */
 export function StaffTab({ employees, loading, error, reload }: { employees: Employee[]; loading: boolean; error: string | null; reload: () => void }) {
+  const canPay = usePerms().can('payroll.manage')
   const { business, role } = useBusiness()
   const canEdit = role !== 'staff'
   const [edit, setEdit] = useState<Employee | 'new' | null>(null)
@@ -76,6 +79,7 @@ export function StaffTab({ employees, loading, error, reload }: { employees: Emp
           <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" className="btn-ghost" onClick={() => setEdit(null)}>Cancel</button><button className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
         </form>
         {edit && edit !== 'new' && <StaffLogin employee={employees.find((x) => x.id === edit.id) ?? edit} onChanged={reload} />}
+        {edit && edit !== 'new' && canPay && <PayRates employeeId={edit.id} employeeName={empName(edit)} />}
       </Modal>
     </div>
   )

@@ -8,6 +8,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import { useBusiness } from '../business/BusinessProvider'
 import { formatManilaDateTime, formatPeso } from '../lib/format'
+import { ROUTE_PERM, roleLabel, usePerms } from '../lib/permissions'
 import { useTopBarStats } from './useTopBarStats'
 import NotificationCenter from './NotificationCenter'
 
@@ -65,6 +66,8 @@ function Stat({ label, value, hint, tone = 'default', compact = false }: { label
 }
 
 function TopBar({ onMenu }: { onMenu: () => void }) {
+  const { can: allowed } = usePerms()
+  const showMoney = allowed('sales.view')
   const { business } = useBusiness()
   const stats = useTopBarStats()
   const pm = stats.profitMonth
@@ -102,12 +105,12 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
         </div>
 
         <div className="ml-auto hidden items-center gap-2 md:flex">
-          <Stat label="Today's sales" value={salesValue} tone={stats.sales?.kind === 'value' ? 'default' : 'muted'}
+          {showMoney && <><Stat label="Today's sales" value={salesValue} tone={stats.sales?.kind === 'value' ? 'default' : 'muted'}
             hint={stats.sales?.kind === 'value' ? `Net sales, ${stats.sales.transactions} transactions` : 'Connect Loyverse in Settings to see real sales'} />
           <Stat label="Today's expenses" value={expensesValue} tone={stats.expensesToday?.count ? 'default' : 'muted'}
             hint="Expenses dated today, from the Accountant's records" />
           <Stat label={`Profit this month${pm?.value !== null && pm?.estimated ? ' (est.)' : ''}`} value={profitValue} tone={profitTone}
-            hint={pm?.reason ?? 'Profit needs synced sales plus recorded costs.'} />
+            hint={pm?.reason ?? 'Profit needs synced sales plus recorded costs.'} /></>}
         </div>
 
         <div className="ml-auto flex items-center gap-3 md:ml-2">
@@ -116,11 +119,11 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
         </div>
       </div>
       {/* Mobile: the same figures in a compact strip */}
-      <div className="grid grid-cols-3 gap-1.5 px-3 pb-2 md:hidden">
+      {showMoney && <div className="grid grid-cols-3 gap-1.5 px-3 pb-2 md:hidden">
         <Stat compact label="Sales today" value={salesValue} tone={stats.sales?.kind === 'value' ? 'default' : 'muted'} />
         <Stat compact label="Expenses today" value={expensesValue} tone={stats.expensesToday?.count ? 'default' : 'muted'} />
         <Stat compact label="Profit (month)" value={profitValue} tone={profitTone} hint={pm?.reason} />
-      </div>
+      </div>}
       {stats.error && <div className="bg-alert/80 px-4 py-1 text-xs text-white">Couldn't refresh the top bar: {stats.error}</div>}
     </header>
   )
@@ -128,9 +131,10 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
 
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const { signOut, user } = useAuth()
+  const { can, role } = usePerms()
   return (
     <nav className="flex h-full flex-col gap-1 p-3">
-      {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+      {NAV_ITEMS.filter(({ to }) => can(ROUTE_PERM[to])).map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
           to={to}
@@ -147,7 +151,8 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
         </NavLink>
       ))}
       <div className="mt-auto border-t border-latte pt-3">
-        <div className="truncate px-3 pb-2 text-xs text-sepia" title={user?.email ?? ''}>{user?.email}</div>
+        <div className="truncate px-3 text-xs text-sepia" title={user?.email ?? ''}>{user?.email}</div>
+        <div className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wide text-caramel">{roleLabel(role)}</div>
         <button className="btn-ghost w-full !justify-start" onClick={signOut}>
           <LogOut className="h-4 w-4" /> Sign out
         </button>

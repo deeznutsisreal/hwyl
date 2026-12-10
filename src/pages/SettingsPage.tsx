@@ -7,6 +7,7 @@ import { errorMessage } from '../lib/format'
 import CharacterEditor from '../settings/CharacterEditor'
 import LogoUploader from '../settings/LogoUploader'
 import SystemCheck from '../settings/SystemCheck'
+import TeamSettings from '../settings/TeamSettings'
 import PersonalSettings from '../settings/PersonalSettings'
 import LoyverseSettings from '../settings/LoyverseSettings'
 import { InventoryUnits, NotificationPreferences, SettingsElsewhere } from '../settings/MoreSettings'
@@ -151,6 +152,7 @@ export default function SettingsPage() {
       <h1 className="font-display text-3xl text-espresso">Settings</h1>
       <BusinessProfile />
       <OperatingHours />
+      <TeamSettings />
       <CharacterEditor />
       <LoyverseSettings />
       <NotificationPreferences />

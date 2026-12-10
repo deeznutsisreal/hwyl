@@ -5,7 +5,9 @@ import { supabase } from '../lib/supabase'
 import { formatPeso, manilaToday } from '../lib/format'
 import { downloadCsv, toCsv } from '../lib/csv'
 import { emitDataChanged } from '../lib/events'
-import { ConfirmDialog } from '../components/Modal'
+import { ConfirmDialog, Modal } from '../components/Modal'
+import { useAuth } from '../auth/AuthProvider'
+import { usePerms } from '../lib/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import {
   PAYMENT_METHODS, PL_CLASS, currentMonth, explainError, fetchExpenses, formatDate, monthLabel, monthRange, openReceipt,
@@ -34,8 +36,15 @@ export default function ExpenseList({ categories, suppliers, reloadSuppliers, on
   onImport: () => void
   refreshKey: number
 }) {
-  const { business, role } = useBusiness()
-  const canEdit = role !== 'staff'
+  const { business } = useBusiness()
+  const { user } = useAuth()
+  const { can } = usePerms()
+  const canEdit = can('expenses.edit_all')          // Admin: any field
+  const canAdd = can('expenses.add')
+  const canDelete = can('expenses.delete')
+  const canImport = can('expenses.import')
+  const ownOnly = !can('expenses.view_all')          // Cafe Manager: sees and edits (amount only) their own
+  const [amountFor, setAmountFor] = useState<Expense | null>(null)
   const [preset, setPreset] = useState<Preset>('this_month')
   const [custom, setCustom] = useState(() => monthRange(currentMonth()))
   const [categoryId, setCategoryId] = useState('')
@@ -131,6 +140,11 @@ export default function ExpenseList({ categories, suppliers, reloadSuppliers, on
 
   return (
     <div className="space-y-4">
+      {ownOnly && (
+        <p className="rounded-xl bg-cream/80 p-3 text-sm text-roast">
+          You see the expenses <b>you</b> entered. After saving, you can change only the <b>amount</b>; anything else (or deleting) needs the owner.
+        </p>
+      )}
       {/* Filters */}
       <div className="card space-y-3 p-4">
         <div className="flex flex-wrap items-end gap-3">
@@ -208,13 +222,13 @@ export default function ExpenseList({ categories, suppliers, reloadSuppliers, on
           <div className="text-xs text-sepia">{totals.unpaidCount} bill{totals.unpaidCount === 1 ? '' : 's'} still to pay</div>
         </div>
         <div className="flex flex-col justify-center gap-2">
-          {canEdit && (
+          {canAdd && (
             <button className="btn-primary" onClick={() => { setDraft(null); setFormOpen(true) }}>
               <Plus className="h-4 w-4" /> Add expense
             </button>
           )}
           <div className="flex gap-2">
-            {canEdit && <button className="btn-ghost border border-latte" onClick={onImport}><Upload className="h-4 w-4" /> Import</button>}
+            {canImport && <button className="btn-ghost border border-latte" onClick={onImport}><Upload className="h-4 w-4" /> Import</button>}
             <button className="btn-ghost border border-latte" onClick={exportCsv} disabled={!filtered.length}><Download className="h-4 w-4" /> Export</button>
           </div>
         </div>
@@ -229,7 +243,7 @@ export default function ExpenseList({ categories, suppliers, reloadSuppliers, on
         {!error && rows && filtered.length === 0 && (
           <div className="p-4">
             <EmptyState title={rows.length ? 'No expenses match these filters' : `No expenses recorded for ${periodLabel}`}>
-              {!rows.length && canEdit && <p>Click <b>Add expense</b> to record your first one, or <b>Import</b> a spreadsheet.</p>}
+              {!rows.length && canImport && <p>Click <b>Add expense</b> to record your first one, or <b>Import</b> a spreadsheet.</p>}
             </EmptyState>
           </div>
         )}
@@ -282,12 +296,11 @@ export default function ExpenseList({ categories, suppliers, reloadSuppliers, on
                           <Eye className="h-4 w-4" />
                         </button>
                       )}
-                      {canEdit && (
-                        <>
-                          <button className="btn-ghost !px-2 !py-1" onClick={() => { setDraft(r); setFormOpen(true) }} title="Edit" aria-label={`Edit ${r.name}`}><Pencil className="h-4 w-4" /></button>
-                          <button className="btn-ghost !px-2 !py-1 text-alert" onClick={() => setToDelete(r)} title="Delete" aria-label={`Delete ${r.name}`}><Trash2 className="h-4 w-4" /></button>
-                        </>
+                      {canEdit && <button className="btn-ghost !px-2 !py-1" onClick={() => { setDraft(r); setFormOpen(true) }} title="Edit" aria-label={`Edit ${r.name}`}><Pencil className="h-4 w-4" /></button>}
+                      {!canEdit && can('expenses.edit_own_amount') && r.created_by === user?.id && (
+                        <button className="btn-ghost !px-2 !py-1" onClick={() => setAmountFor(r)} title="Change amount" aria-label={`Change amount of ${r.name}`}><Pencil className="h-4 w-4" /></button>
                       )}
+                      {canDelete && <button className="btn-ghost !px-2 !py-1 text-alert" onClick={() => setToDelete(r)} title="Delete" aria-label={`Delete ${r.name}`}><Trash2 className="h-4 w-4" /></button>}
                     </div>
                   </li>
                 )
@@ -304,7 +317,7 @@ export default function ExpenseList({ categories, suppliers, reloadSuppliers, on
         )}
       </div>
 
-      {canEdit && (
+      {canAdd && (
         <button
           className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-maroon text-cream shadow-[var(--shadow-pop)] md:hidden"
           onClick={() => { setDraft(null); setFormOpen(true) }}
@@ -323,6 +336,7 @@ export default function ExpenseList({ categories, suppliers, reloadSuppliers, on
         onSaved={load}
         onSuppliersChanged={reloadSuppliers}
       />
+      <AmountEdit expense={amountFor} onClose={() => setAmountFor(null)} onSaved={load} />
       <ConfirmDialog
         open={Boolean(toDelete)}
         title="Delete this expense?"
@@ -337,5 +351,47 @@ export default function ExpenseList({ categories, suppliers, reloadSuppliers, on
         onCancel={() => setToDelete(null)}
       />
     </div>
+  )
+}
+
+/** Cafe Manager: change only the amount of an expense they entered (the database enforces the same). */
+function AmountEdit({ expense, onClose, onSaved }: { expense: Expense | null; onClose: () => void; onSaved: () => void }) {
+  const [value, setValue] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { if (expense) { setValue(String(expense.amount)); setErr(null) } }, [expense])
+  if (!expense) return null
+  const e = expense
+  async function save(ev: React.FormEvent) {
+    ev.preventDefault()
+    const amount = Math.round(Number(value.replace(/,/g, '')) * 100) / 100
+    if (!Number.isFinite(amount) || amount <= 0) { setErr('Amount must be more than ₱0.'); return }
+    if (amount === e.amount) { onClose(); return }
+    setBusy(true); setErr(null)
+    const { data, error } = await supabase.from('expenses').update({ amount }).eq('id', e.id).select('id')
+    setBusy(false)
+    if (error) setErr(explainError(error))
+    else if (!data?.length) setErr('You can only change expenses you entered.')
+    else { emitDataChanged(); onSaved(); onClose() }
+  }
+  return (
+    <Modal open onClose={onClose} title="Change the amount">
+      <form onSubmit={save} className="space-y-3">
+        <div className="rounded-xl bg-cream/70 p-3 text-sm text-roast">
+          <div className="break-words font-bold text-espresso">{e.name}</div>
+          <div className="break-words text-xs text-sepia">{formatDate(e.transaction_date)} · {e.expense_categories?.name ?? 'Uncategorized'}{e.vendor_name ? ` · ${e.vendor_name}` : e.suppliers?.name ? ` · ${e.suppliers.name}` : ''}</div>
+        </div>
+        <div>
+          <label className="label" htmlFor="amt">Amount (₱)</label>
+          <input id="amt" className="input" inputMode="decimal" value={value} onChange={(ev) => setValue(ev.target.value)} autoFocus />
+        </div>
+        <p className="text-xs text-sepia">Only the amount can be changed. The change is recorded (old and new amount, who, when) for the owner.</p>
+        {err && <p className="text-sm text-alert" role="alert">{err}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
+          <button className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save amount'}</button>
+        </div>
+      </form>
+    </Modal>
   )
 }

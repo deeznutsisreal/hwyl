@@ -4,6 +4,7 @@ import { Modal } from '../components/Modal'
 import { Spinner } from '../components/States'
 import { supabase } from '../lib/supabase'
 import { manilaToday } from '../lib/format'
+import { usePerms } from '../lib/permissions'
 import { useAuth } from '../auth/AuthProvider'
 import { useBusiness } from '../business/BusinessProvider'
 import { emitDataChanged } from '../lib/events'
@@ -63,6 +64,8 @@ export default function ExpenseForm({ open, onClose, draft, categories, supplier
 }) {
   const { business } = useBusiness()
   const { user } = useAuth()
+  const { can } = usePerms()
+  const canSaveSupplier = can('expenses.manage_lists')
   const editing = Boolean(draft?.id)
   const [f, setF] = useState<FormState>(() => initialState(draft))
   const [file, setFile] = useState<File | null>(null)
@@ -108,7 +111,7 @@ export default function ExpenseForm({ open, onClose, draft, categories, supplier
       // Optionally create a supplier from the typed vendor name
       let supplierId: string | null = f.supplierMode === 'existing' ? f.supplier_id || null : null
       let vendorName: string | null = f.supplierMode === 'typed' ? f.vendor_name.trim() || null : null
-      if (f.supplierMode === 'typed' && vendorName && f.saveAsSupplier) {
+      if (f.supplierMode === 'typed' && vendorName && f.saveAsSupplier && canSaveSupplier) {
         const { data, error } = await supabase.from('suppliers').insert({ business_id: business.id, name: vendorName }).select('id').single()
         if (error) throw error
         supplierId = data.id
@@ -137,23 +140,29 @@ export default function ExpenseForm({ open, onClose, draft, categories, supplier
       if (editing) {
         const { error } = await supabase.from('expenses').update(row).eq('id', id!)
         if (error) throw error
-      } else {
-        const { data, error } = await supabase.from('expenses').insert({ ...row, created_by: user?.id }).select('id').single()
-        if (error) throw error
-        id = data.id
-      }
 
-      // Receipt changes
-      const oldPath = draft?.receipt_path ?? null
-      if (file) {
-        const path = await uploadReceipt(business.id, id!, file)
-        const { error } = await supabase.from('expenses').update({ receipt_path: path }).eq('id', id!)
-        if (error) throw error
-        if (oldPath) await removeReceipt(oldPath)
-      } else if (removeExisting && oldPath) {
-        const { error } = await supabase.from('expenses').update({ receipt_path: null }).eq('id', id!)
-        if (error) throw error
-        await removeReceipt(oldPath)
+        // Receipt changes (editing)
+        const oldPath = draft?.receipt_path ?? null
+        if (file) {
+          const path = await uploadReceipt(business.id, id!, file)
+          const { error } = await supabase.from('expenses').update({ receipt_path: path }).eq('id', id!)
+          if (error) throw error
+          if (oldPath) await removeReceipt(oldPath)
+        } else if (removeExisting && oldPath) {
+          const { error } = await supabase.from('expenses').update({ receipt_path: null }).eq('id', id!)
+          if (error) throw error
+          await removeReceipt(oldPath)
+        }
+      } else {
+        // New expense: the receipt is uploaded first and saved WITH the expense,
+        // so attaching it is part of creating it (not a later change).
+        id = crypto.randomUUID()
+        const path = file ? await uploadReceipt(business.id, id, file) : null
+        const { error } = await supabase.from('expenses').insert({ ...row, id, receipt_path: path, created_by: user?.id })
+        if (error) {
+          if (path) await removeReceipt(path)
+          throw error
+        }
       }
 
       emitDataChanged()
@@ -216,7 +225,7 @@ export default function ExpenseForm({ open, onClose, draft, categories, supplier
           ) : (
             <div className="space-y-2">
               <input className="input" value={f.vendor_name} onChange={(e) => set('vendor_name', e.target.value)} placeholder="e.g. Meralco, SM Supermarket" aria-label="Vendor name" />
-              {f.vendor_name.trim() && (
+              {f.vendor_name.trim() && canSaveSupplier && (
                 <label className="flex items-center gap-2 text-sm text-sepia">
                   <input type="checkbox" className="accent-maroon" checked={f.saveAsSupplier} onChange={(e) => set('saveAsSupplier', e.target.checked)} />
                   Also save “{f.vendor_name.trim()}” as a supplier for next time

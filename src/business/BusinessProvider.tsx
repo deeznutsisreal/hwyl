@@ -33,7 +33,7 @@ export interface BusinessSettings {
 interface BusinessState {
   business: Business
   settings: BusinessSettings
-  role: 'owner' | 'manager' | 'staff'
+  role: 'owner' | 'manager' | 'staff' | 'cafe_manager'
   refresh: () => Promise<void>
 }
 

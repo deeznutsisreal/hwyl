@@ -11,6 +11,8 @@ import MonthlyReport from './MonthlyReport'
 import RecurringTab from './RecurringTab'
 import ImportExpenses from './ImportExpenses'
 import { CategoriesTab, SuppliersTab } from './ManageTabs'
+import ExpenseHistory from './ExpenseHistory'
+import { usePerms } from '../lib/permissions'
 
 const TABS = [
   { id: 'expenses', label: 'Expenses' },
@@ -18,13 +20,16 @@ const TABS = [
   { id: 'recurring', label: 'Recurring bills' },
   { id: 'suppliers', label: 'Suppliers' },
   { id: 'categories', label: 'Categories' },
+  { id: 'history', label: 'Change history' },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
 export default function AccountantPage() {
   const { settings } = useBusiness()
   const [params, setParams] = useSearchParams()
-  const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'expenses') as TabId
+  const { can } = usePerms()
+  const visible = TABS.filter((t) => t.id === 'expenses' || (t.id === 'history' ? can('expenses.history') : can('expenses.manage_lists')))
+  const tab = (visible.find((t) => t.id === params.get('tab'))?.id ?? 'expenses') as TabId
   const setTab = (t: TabId) => setParams(t === 'expenses' ? {} : { tab: t }, { replace: true })
 
   const cats = useCategories()
@@ -52,7 +57,7 @@ export default function AccountantPage() {
       </header>
 
       <nav className="-mx-4 flex gap-1 overflow-x-auto border-b border-latte px-4 [scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:mx-0 sm:px-0" role="tablist" aria-label="Sections">
-        {TABS.map((t) => (
+        {visible.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
             className={`shrink-0 border-b-2 px-4 py-2 text-sm font-bold transition ${tab === t.id ? 'border-maroon text-maroon' : 'border-transparent text-sepia hover:text-roast'}`}>
             {t.label}
@@ -68,6 +73,7 @@ export default function AccountantPage() {
       {tab === 'report' && <MonthlyReport refreshKey={refreshKey} />}
       {tab === 'recurring' && <RecurringTab categories={cats.categories} suppliers={sups.suppliers} reloadSuppliers={sups.reload} onChanged={bump} refreshKey={refreshKey} />}
       {tab === 'suppliers' && <SuppliersTab suppliers={sups.suppliers} loading={sups.loading} error={sups.error} reload={sups.reload} />}
+      {tab === 'history' && <ExpenseHistory />}
       {tab === 'categories' && <CategoriesTab categories={cats.categories} loading={cats.loading} error={cats.error} reload={cats.reload} />}
 
       <ImportExpenses open={importOpen} onClose={() => setImportOpen(false)} categories={cats.categories} suppliers={sups.suppliers} onImported={bump} />

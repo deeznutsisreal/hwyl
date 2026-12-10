@@ -45,6 +45,7 @@ export interface Expense {
   payment_status: PaymentStatus
   payment_date: string | null
   import_batch_id: string | null
+  created_by?: string | null
   created_at: string
   updated_at: string
   expense_categories?: { name: string; pl_class: PlClass } | null

@@ -9,6 +9,7 @@ import CafeScene, { type SceneCharacter } from '../cafe/CafeScene'
 import { AvatarBadge } from '../cafe/Avatar'
 import { ROLE_ACCESSORY, resolveAppearance, type Appearance } from '../cafe/appearance'
 import { useCharacterStatus } from '../cafe/useCharacterStatus'
+import { ROUTE_PERM, usePerms } from '../lib/permissions'
 
 const DOT: Record<string, string> = { alert: 'bg-alert', warning: 'bg-amber', info: 'bg-latte', ok: 'bg-sage' }
 
@@ -16,6 +17,8 @@ export default function CafePage() {
   const { business, settings } = useBusiness()
   const navigate = useNavigate()
   const { status } = useCharacterStatus()
+  const { can } = usePerms()
+  const allowed = (route: string) => can(ROUTE_PERM[route])
 
   const characters: SceneCharacter[] = useMemo(
     () =>
@@ -26,13 +29,15 @@ export default function CafePage() {
           name: saved?.name?.trim() || c.defaultName,
           title: c.title,
           station: c.station,
-          blurb: c.blurb,
+          blurb: allowed(c.route) ? c.blurb : 'Admin only.',
           route: c.route,
           look: resolveAppearance(c.key, saved),
-          status: status[c.key],
+          locked: !allowed(c.route),
+          // only show status for areas this login may open (Jun's board status is Admin-only)
+          status: allowed(c.route) && (c.key !== 'operations' || can('operations.view')) ? status[c.key] : undefined,
         }
       }),
-    [settings.characters, status],
+    [settings.characters, status, can], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   // Door sign: open/closed from your configured operating hours
@@ -60,7 +65,7 @@ export default function CafePage() {
         transition={{ duration: 0.4 }}
         className="overflow-hidden rounded-3xl border border-latte bg-roast shadow-[var(--shadow-pop)]"
       >
-        <CafeScene characters={characters} businessName={business.name} isOpen={isOpen} onOpen={(r) => navigate(r)} />
+        <CafeScene characters={characters} businessName={business.name} isOpen={isOpen} onOpen={(r) => { if (allowed(r)) navigate(r) }} />
       </motion.section>
 
       {needsAttention.length > 0 && (
@@ -79,7 +84,7 @@ export default function CafePage() {
       <section className="lg:hidden">
         <h2 className="mb-2 px-1 font-display text-lg text-maroon">Your team</h2>
         <div className="grid gap-2 sm:grid-cols-2">
-          {characters.map((c) => (
+          {characters.filter((c) => allowed(c.route)).map((c) => (
             <Link key={c.key} to={c.route} className="card flex items-center gap-3 p-3 active:scale-[0.99]">
               <div className="flex h-14 w-12 shrink-0 items-end justify-center overflow-hidden rounded-xl bg-latte/70">
                 <AvatarBadge look={c.look} accessory={ROLE_ACCESSORY[c.key]} size={40} />
@@ -90,7 +95,7 @@ export default function CafePage() {
                   {c.status && <span className={`h-2 w-2 rounded-full ${DOT[c.status.level]}`} />}
                 </div>
                 <div className="text-[11px] font-bold uppercase tracking-wide text-sepia">{c.title}</div>
-                {c.status && <div className="truncate text-xs text-espresso/70">{c.status.message}</div>}
+                {c.status && <div className="break-words text-xs text-espresso/70">{c.status.message}</div>}
               </div>
               <ChevronRight className="h-4 w-4 shrink-0 text-sepia" />
             </Link>

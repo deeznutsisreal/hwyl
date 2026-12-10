@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase'
 import { emitDataChanged } from '../lib/events'
 import { errorMessage } from '../lib/format'
 import { useBusiness } from '../business/BusinessProvider'
+import { usePerms } from '../lib/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 import { Modal } from '../components/Modal'
 import type { Category, Supplier } from '../accountant/data'
@@ -17,8 +18,10 @@ const fmtDate = (d: string | null) => (d ? new Date(d + 'T00:00:00Z').toLocaleDa
 export default function StockTab({ items, loading, error, reload, suppliers, categories, onHistory }: {
   items: Item[]; loading: boolean; error: string | null; reload: () => void; suppliers: Supplier[]; categories: Category[]; onHistory: (itemId: string) => void
 }) {
-  const { role } = useBusiness()
-  const canEdit = role !== 'staff'
+  const { can } = usePerms()
+  const canEdit = can('inventory.edit')        // Admin: edit items, import
+  const canAdd = can('inventory.add')          // Admin + Cafe Manager: new items, purchases
+  const canReduce = can('inventory.reduce')    // Admin: counts, waste, adjustments
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('')
   const [status, setStatus] = useState<'all' | 'attention' | 'expiring' | 'inactive'>('all')
@@ -90,7 +93,7 @@ export default function StockTab({ items, loading, error, reload, suppliers, cat
         <div className="ml-auto flex flex-wrap gap-2">
           <button className="btn-ghost border border-latte" onClick={exportCsv} disabled={!items.length}><Download className="h-4 w-4" /> Export</button>
           {canEdit && <button className="btn-ghost border border-latte" onClick={() => setImportOpen(true)}><Upload className="h-4 w-4" /> Import</button>}
-          {canEdit && <button className="btn-primary" onClick={() => setEditing('new')}><PackagePlus className="h-4 w-4" /> Add item</button>}
+          {canAdd && <button className="btn-primary" onClick={() => setEditing('new')}><PackagePlus className="h-4 w-4" /> Add item</button>}
         </div>
       </div>
 
@@ -120,12 +123,12 @@ export default function StockTab({ items, loading, error, reload, suppliers, cat
                   <td className={`p-3 text-xs ${i.expiring_soon ? 'font-bold text-alert' : ''}`}>{fmtDate(i.expiration_date)}</td>
                   <td className="p-3">
                     <div className="flex justify-end gap-1">
-                      {canEdit && <button className="rounded-lg border border-latte bg-white px-2 py-1 text-xs font-bold text-roast hover:border-caramel" onClick={() => setMove({ item: i, kind: 'purchase' })}>+ Buy</button>}
-                      {canEdit && <button className="rounded-lg border border-latte bg-white px-2 py-1 text-xs font-bold text-roast hover:border-caramel" onClick={() => setMove({ item: i, kind: 'count' })}>Count</button>}
+                      {canAdd && <button className="rounded-lg border border-latte bg-white px-2 py-1 text-xs font-bold text-roast hover:border-caramel" onClick={() => setMove({ item: i, kind: 'purchase' })}>+ Buy</button>}
+                      {canReduce && <button className="rounded-lg border border-latte bg-white px-2 py-1 text-xs font-bold text-roast hover:border-caramel" onClick={() => setMove({ item: i, kind: 'count' })}>Count</button>}
                       <select aria-label={`More actions for ${i.name}`} className="rounded-lg border border-latte bg-white px-1 py-1 text-xs font-bold text-roast" value=""
                         onChange={(e) => { const v = e.target.value; if (v === 'edit') setEditing(i); else if (v === 'history') onHistory(i.id); else if (v) setMove({ item: i, kind: v as MoveKind }) }}>
                         <option value="">More…</option>
-                        {canEdit && (['waste', 'spoilage', 'usage', 'adjustment', 'return_to_supplier'] as MoveKind[]).map((k) => <option key={k} value={k}>{MOVE_TITLES[k]}</option>)}
+                        {canReduce && (['waste', 'spoilage', 'usage', 'adjustment', 'return_to_supplier'] as MoveKind[]).map((k) => <option key={k} value={k}>{MOVE_TITLES[k]}</option>)}
                         {canEdit && <option value="edit">Edit item</option>}
                         <option value="history">See history</option>
                       </select>
