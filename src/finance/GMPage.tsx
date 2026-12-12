@@ -16,7 +16,7 @@ import { useFinancialSummary, type FinancialSummary } from './financial'
 import { ChartTip, GAIN, GRID, LOSS, MUTED, SERIES, axisPeso, legendText, num } from './chartKit'
 
 interface Row {
-  period: string; net_sales: number; cogs: number; cogs_lines: number; cogs_missing_lines: number; transactions: number
+  period: string; net_sales: number; cogs: number; cogs_lines: number; cogs_missing_lines: number; cogs_estimated_lines?: number; transactions: number
   operating_expenses: number; stock_purchases: number; capital: number; gross_profit: number | null; operating_profit: number | null
   cash_in: number; cash_out: number
 }
@@ -78,6 +78,7 @@ function Warnings({ f }: { f: FinancialSummary }) {
   if (!f.sources.has_sales_history) w.push({ text: f.sources.loyverse_status === 'connected' ? 'No sales imported yet: run a sync from Bea’s page.' : 'Loyverse isn’t connected, so there are no sales to measure.', link: { to: '/settings', label: 'Settings' } })
   else if (f.sales.transactions === 0) w.push({ text: 'No sales recorded in these dates.' })
   if (f.cogs.status === 'missing') w.push({ text: 'Items sold have no cost in Loyverse, so cost of goods and profit can’t be calculated. Add a cost to each item in Loyverse.' })
+  if ((f.cogs.estimated_lines ?? 0) > 0) w.push({ text: `${f.cogs.estimated_lines} item${f.cogs.estimated_lines === 1 ? '' : 's'} sold had no cost in Loyverse, so their cost (${formatPeso(f.cogs.estimated_amount ?? 0)}) is estimated from today’s item costs. Profit is marked “estimated”.`, link: { to: '/reports', label: 'Manage estimates' } })
   if (f.cogs.status === 'partial') w.push({ text: `Only ${f.cogs.coverage_pct}% of items sold have a cost in Loyverse, so profit is an estimate (it will look higher than reality).` })
   if (!f.sources.expense_count) w.push({ text: 'No expenses recorded for these dates. Operating profit will look too high until Lito records them.', link: { to: '/expenses', label: 'Lito’s expenses' } })
   if (f.expenses.unpaid_count) w.push({ text: `${f.expenses.unpaid_count} unpaid bill${f.expenses.unpaid_count === 1 ? '' : 's'} (${formatPeso(f.expenses.unpaid)}) count as expenses in profit but haven’t left the bank yet.` })
@@ -133,8 +134,8 @@ export default function GMPage() {
   function exportPL() {
     if (!rows) return
     downloadCsv(`hwyl-profit-and-loss-${range.from}-to-${range.to}.csv`, toCsv(
-      ['Period', 'Net sales', 'Cost of goods', 'Gross profit', 'Gross margin %', 'Operating expenses', 'Operating profit', 'Operating margin %', 'Stock purchases (not in profit)', 'Equipment (not in profit)', 'Transactions', 'Items sold without cost'],
-      rows.map((r) => [r.period, r.net_sales, r.cogs, r.gross_profit ?? ND, margin(r.gross_profit, r.net_sales)?.toFixed(1) ?? ND, r.operating_expenses, r.operating_profit ?? ND, margin(r.operating_profit, r.net_sales)?.toFixed(1) ?? ND, r.stock_purchases, r.capital, r.transactions, r.cogs_missing_lines]),
+      ['Period', 'Net sales', 'Cost of goods', 'Gross profit', 'Gross margin %', 'Operating expenses', 'Operating profit', 'Operating margin %', 'Stock purchases (not in profit)', 'Equipment (not in profit)', 'Transactions', 'Items sold without cost', 'Items with estimated cost'],
+      rows.map((r) => [r.period, r.net_sales, r.cogs, r.gross_profit ?? ND, margin(r.gross_profit, r.net_sales)?.toFixed(1) ?? ND, r.operating_expenses, r.operating_profit ?? ND, margin(r.operating_profit, r.net_sales)?.toFixed(1) ?? ND, r.stock_purchases, r.capital, r.transactions, r.cogs_missing_lines, r.cogs_estimated_lines ?? 0]),
     ))
   }
   function exportCash() {
@@ -338,7 +339,7 @@ export default function GMPage() {
                     <td className="py-1.5 text-left font-bold text-espresso">{periodLabel(r.period, grain)}</td>
                     <td>{formatPeso(r.net_sales)}</td>
                     <td className={r.gross_profit === null ? 'text-sepia' : ''}>{r.gross_profit === null ? (r.net_sales ? ND : '–') : formatPeso(r.cogs)}</td>
-                    <td className={r.gross_profit === null ? 'text-sepia' : ''}>{r.gross_profit === null ? (r.net_sales ? ND : '–') : formatPeso(r.gross_profit)}</td>
+                    <td className={r.gross_profit === null ? 'text-sepia' : ''}>{r.gross_profit === null ? (r.net_sales ? ND : '–') : formatPeso(r.gross_profit)}{r.gross_profit !== null && (r.cogs_missing_lines > 0 || (r.cogs_estimated_lines ?? 0) > 0) && <span className="ml-1 rounded bg-amber/20 px-1 text-[10px] font-bold text-roast" title={r.cogs_missing_lines > 0 ? 'Some items sold have no cost' : 'Includes estimated costs'}>est.</span>}</td>
                     <td>{formatPeso(r.operating_expenses)}</td>
                     <td className={r.operating_profit === null ? 'text-sepia' : r.operating_profit >= 0 ? 'text-leaf' : 'text-alert'}>{r.operating_profit === null ? (r.net_sales ? ND : '–') : formatPeso(r.operating_profit)}</td>
                     <td>{pct(margin(r.operating_profit, r.net_sales))}</td>

@@ -8,7 +8,7 @@ export interface FinancialSummary {
   from: string; to: string
   sources: { has_sales_history: boolean; loyverse_status: string; expense_count: number }
   sales: { gross_sales: number; discounts: number; refunds: number; net_sales: number; taxes: number; tips: number; transactions: number; refund_count: number; avg_transaction: number | null }
-  cogs: { amount: number | null; status: 'complete' | 'partial' | 'missing' | 'no_sales'; coverage_pct: number | null }
+  cogs: { amount: number | null; status: 'complete' | 'partial' | 'missing' | 'no_sales'; coverage_pct: number | null; estimated_lines?: number; estimated_amount?: number }
   expenses: { operating: number; stock_purchases: number; capital: number; total: number; unpaid: number; unpaid_count: number }
   profit: { gross_profit: number | null; operating_profit: number | null; gross_margin_pct: number | null; operating_margin_pct: number | null; estimated: boolean }
   cash: { cash_in: number; tips_included: number; cash_out: number; out_operating: number; out_stock: number; out_capital: number; net_cash_flow: number }

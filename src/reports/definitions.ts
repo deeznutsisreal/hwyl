@@ -87,12 +87,14 @@ const productReport: ReportDef = {
       return [r.variant_name ? `${r.item_name} (${r.variant_name})` : String(r.item_name), String(r.category_name ?? 'Uncategorized'), n(r.qty_net), net, pct(net, total), cogs, gp, pct(gp, net)]
     }).sort((a, b) => (b[3] as number) - (a[3] as number))
     const missing = rows.filter((r) => r[5] === null).length
+    const estimated = (data ?? []).filter((r) => (n(r.lines_estimated) ?? 0) > 0).length
     return {
       stats: [
         { label: 'Products sold', value: rows.length, kind: 'num' },
         { label: 'Net sales', value: round2(total), kind: 'peso' },
         { label: 'Best seller', value: rows[0] ? String(rows[0][0]) : null, kind: 'text' },
         { label: 'Products without a cost', value: missing, kind: 'num', note: missing ? 'profit not shown for these' : undefined },
+        ...(estimated ? [{ label: 'Products with estimated cost', value: estimated, kind: 'num' as const, note: 'from today’s item cost' }] : []),
       ],
       tables: [{
         title: 'Products', csvName: file('product-performance', range),
@@ -161,6 +163,7 @@ const plReport: ReportDef = {
       return [label, a, b, a !== null && b !== null && b !== 0 ? round2(((a - b) / Math.abs(b)) * 100) : null]
     }
     const notes = ['Net profit is shown before income tax: HWYL doesn’t track tax, loan interest or depreciation.', 'Stock purchases aren’t subtracted again: their cost enters profit as cost of goods when items sell. Equipment is an asset, not an expense.']
+    if ((f.cogs.estimated_lines ?? 0) > 0) notes.unshift(`Estimated: ${f.cogs.estimated_lines} item(s) sold had no cost in Loyverse; their cost was estimated from the item’s current cost.`)
     if (f.cogs.status === 'partial') notes.unshift(`Estimated: only ${f.cogs.coverage_pct}% of items sold have a cost in Loyverse.`)
     if (f.cogs.status === 'missing') notes.unshift('Items sold have no cost in Loyverse, so profit can’t be calculated.')
     if (!f.sources.expense_count) notes.unshift('No expenses recorded for these dates: operating profit will look too high.')

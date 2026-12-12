@@ -15,7 +15,7 @@ export default function SystemCheck() {
     setChecks(null)
     const out: Check[] = [{ label: 'Signed in and business loaded', state: 'ok', detail: business.name }]
     try {
-      const [cats, tpls, conn, logo, mika, sales, fin, perf, att, team] = await Promise.all([
+      const [cats, tpls, conn, logo, mika, sales, fin, perf, att, team, est] = await Promise.all([
         supabase.from('expense_categories').select('id', { count: 'exact', head: true }).eq('business_id', business.id),
         supabase.from('checklist_templates').select('id', { count: 'exact', head: true }).eq('business_id', business.id),
         supabase.from('loyverse_connections').select('status').eq('business_id', business.id).maybeSingle(),
@@ -26,6 +26,7 @@ export default function SystemCheck() {
         supabase.rpc('product_performance', { p_business: business.id, p_from: '2000-01-01', p_to: '2000-01-01' }),
         supabase.rpc('my_app_role'),
         supabase.rpc('team_members', { p_business: business.id }),
+        supabase.from('sales_cost_estimates').select('line_id', { head: true, count: 'exact' }).limit(1),
       ])
       if (cats.error) throw cats.error
       if (tpls.error) throw tpls.error
@@ -39,6 +40,7 @@ export default function SystemCheck() {
       out.push({ label: 'Reports & notification settings (file 0015)', state: perf.error ? 'fail' : 'ok', detail: perf.error ? 'Not set up: run 0015_reports_notifications.sql' : 'Ready' })
       out.push({ label: 'Staff attendance (file 0016)', state: att.error ? 'fail' : 'ok', detail: att.error ? 'Not set up: run 0016_staff_attendance.sql' : 'Ready. The clock-in server also needs SUPABASE_SERVICE_ROLE_KEY in Vercel (see README).' })
       out.push({ label: 'Cafe Manager role & payroll (file 0017)', state: team.error ? 'fail' : 'ok', detail: team.error ? 'Not set up: run 0017_cafe_manager_payroll.sql' : 'Ready' })
+      out.push({ label: 'Estimated costs (file 0018)', state: est.error ? 'fail' : 'ok', detail: est.error ? 'Not set up: run 0018_estimated_costs.sql' : 'Ready' })
       out.push({ label: 'Loyverse', state: conn.data?.status === 'connected' ? 'ok' : 'pending', detail: conn.data?.status === 'connected' ? 'Connected' : conn.data?.status === 'error' ? 'Needs attention (see above)' : 'Not connected' })
     } catch (err) {
       out.push({ label: 'Database queries', state: 'fail', detail: errorMessage(err) })

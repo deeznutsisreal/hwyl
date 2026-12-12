@@ -32,7 +32,8 @@ export default function ProfitCard({ range, compare, title = 'Profit for this pe
   const c = data.cmp
   const nd = 'Not enough data'
   const noSales = f.cogs.status === 'no_sales'
-  const cogsMsg = f.cogs.status === 'missing' ? 'Item costs not set in Loyverse' : f.cogs.status === 'partial' ? `Costs known for ${f.cogs.coverage_pct}% of items` : noSales ? 'No sales in this period' : 'From Loyverse item costs'
+  const est = f.cogs.estimated_lines ?? 0
+  const cogsMsg = est > 0 && f.cogs.status !== 'missing' ? `Includes estimated costs for ${est} item${est === 1 ? '' : 's'} sold` : f.cogs.status === 'missing' ? 'Item costs not set in Loyverse' : f.cogs.status === 'partial' ? `Costs known for ${f.cogs.coverage_pct}% of items` : noSales ? 'No sales in this period' : 'From Loyverse item costs'
 
   return (
     <section className="card p-4">

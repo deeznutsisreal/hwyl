@@ -9,6 +9,7 @@ import { useDataChanged } from '../lib/events'
 import PeriodPicker, { usePeriod } from '../components/PeriodPicker'
 import { ErrorState, LoadingState } from '../components/States'
 import { fmtRange } from '../sales/periods'
+import CostEstimates from './CostEstimates'
 import { REPORTS, type Cell, type Column, type ReportDef, type ReportData, type ReportGroup, type Table } from './definitions'
 
 const GROUP_ICON: Record<ReportGroup, typeof FileText> = { Sales: BarChart3, Money: Wallet, Stock: Boxes, Personal: HeartPulse }
@@ -174,6 +175,7 @@ export default function ReportsPage() {
             <h1 className="font-display text-3xl text-espresso">Reports</h1>
             <p className="text-sm text-sepia">Pick a report, choose the dates, then download it as CSV (for Excel or Google Sheets) or print it / save it as a PDF.</p>
           </header>
+          <CostEstimates />
           {groups.map(({ g, list }) => {
             const Icon = GROUP_ICON[g]
             return (
