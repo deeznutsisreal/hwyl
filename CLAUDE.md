@@ -105,3 +105,7 @@ The selected date range must filter all relevant reports on the page, not just t
 - Every expense update or delete is audited (`expense_audit`). Don't add a path that skips the trigger.
 - Payroll is a preview. Never pay automatically, connect to a payment provider, treat early or late time as paid overtime, or deduct undertime, without an Admin approval that has a reason.
 - Don't assume break, tolerance or overtime rules: they come from `payroll_settings`, set by the Admin. A rate that has started is never edited; add a new effective-dated rate instead.
+
+## Estimated costs (do not weaken)
+- Never write estimates into `sales_line_items.cost_total`; that column is Loyverse's record. Estimates live only in `sales_cost_estimates`.
+- A recorded Loyverse cost always wins. Any figure that includes an estimate must be shown as "estimated".

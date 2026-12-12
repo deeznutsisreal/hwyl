@@ -330,3 +330,24 @@ Functions:
 - `api/team.ts` (Vercel Function, service key server-side) verifies the caller's token and calls `team_admin_business()`.
 - Only then does it create, reset or remove a Cafe Manager through Supabase Auth admin. `add_cafe_manager` and `remove_cafe_manager` are service-role only.
 - `team_members()` lists the team for Admins.
+
+
+## Estimated costs for past sales (0018)
+
+Loyverse stamps each receipt line's `cost_total` at the moment of sale. Sales made before costs were entered keep 0.
+
+**Storage.** `sales_cost_estimates` holds one row per line:
+- `unit_cost`: the product's current cost
+- `cost_total`
+- `estimated_by` and `estimated_at`
+
+Admins write rows only through `estimate_missing_costs(p_business, p_from, p_to, p_apply)` (preview when `p_apply` is false) and `clear_cost_estimates()`. The browser has no write grants.
+
+**The cost rule.** Every report uses `line_cost(recorded, estimate)`: the recorded Loyverse cost if it's non-zero, otherwise the estimate, otherwise unknown. Reports that use it:
+- `sales_summary`, which adds `lines_estimated` and `cogs_estimated`
+- `sales_by_product`
+- `financial_summary`, which adds `cogs.estimated_lines` and `cogs.estimated_amount`, and sets `profit.estimated` true
+- `financial_timeseries`, which adds `cogs_estimated_lines`
+- `product_performance`, which adds `lines_estimated`
+
+**Re-sent receipts.** Re-ingesting a receipt rebuilds its lines, so its estimate is dropped by the cascade and the line shows as missing again.

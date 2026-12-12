@@ -17,9 +17,30 @@ A Sims-inspired café world for **HWYL Community Cafe**: click a character to op
 | 5 | Loyverse connection + Sales Manager dashboard | ✅ done |
 | 6 | Sales calendar, General Manager (profit & cash flow), Inventory, Operations | ✅ done |
 | 7 | Reports and exports, notification settings, polish | ✅ done |
-| + | Staff attendance; Cafe Manager role & payroll | **✅ done: latest update** |
+| + | Staff attendance; Cafe Manager role & payroll; estimated costs for past sales | **✅ done: latest update** |
 
 See `docs/ARCHITECTURE.md` for how everything fits together.
+
+---
+
+# Update: Fill missing costs for past sales (about 5 minutes)
+
+Loyverse saves an item's cost on each receipt at the moment of the sale. Sales made before you entered costs have no cost, so their profit showed "Not enough data". This update lets you **estimate** those costs from each item's current cost.
+
+1. **Run the SQL:** Supabase → SQL Editor → New query. Paste all of `supabase/migrations/0018_estimated_costs.sql` and click **Run**.
+2. **Upload the code to GitHub:** drag in the `src` folder, then `README.md`, `CLAUDE.md` and the `docs` folder, and click Commit. Vercel redeploys by itself.
+3. **Wait for one Loyverse sync after you've added costs.** It runs automatically, or use "Sync now" on Bea's page. This brings the new costs into HWYL.
+4. **Fill the costs:**
+   - Open **Reports → Fill missing costs for past sales**. Choose the dates (for example Dec 1 to yesterday), then tap **Check these dates**.
+   - The check shows how many items sold can be estimated, plus any items that still have no cost in Loyverse.
+   - Tap **Estimate**.
+
+What to expect:
+
+- Profit for those days appears, marked **"estimated"**.
+- Loyverse's own numbers are never changed, and a real Loyverse cost always wins over an estimate.
+- You can remove estimates any time from the same card.
+- **Settings → System check** should show "Estimated costs (file 0018): Ready".
 
 ---
 
